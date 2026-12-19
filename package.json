@@ -8,8 +8,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "predeploy": "expo export -p web && cp dist/index.html dist/404.html",
-    "deploy": "gh-pages --nojekyll -d dist"
+    "predeploy": "expo export -p web && cp dist/index.html dist/404.html && : > dist/.gitignore",
+    "deploy": "gh-pages --nojekyll --dotfiles --remove '.claude/**' -d dist"
   },
   "dependencies": {
     "@expo-google-fonts/barlow": "^0.4.1",
