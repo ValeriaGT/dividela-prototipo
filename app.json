@@ -1,16 +1,16 @@
 {
   "expo": {
-    "name": "dividela-prototipo",
+    "name": "Dividela (prototipo)",
     "slug": "dividela-prototipo",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
+      "backgroundColor": "#F7F9FC"
     },
     "ios": {
       "supportsTablet": true
@@ -18,12 +18,23 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
+        "backgroundColor": "#0C1B39"
       },
       "edgeToEdgeEnabled": true
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-localization",
+      "expo-font",
+      "expo-router"
+    ],
+    "scheme": "dividela",
+    "experiments": {
+      "baseUrl": "/dividela-prototipo"
     }
   }
 }

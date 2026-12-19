@@ -1,0 +1,373 @@
+// Componentes de gastos y balances (Figma › Componentes).
+import { useState } from 'react';
+import { View, Pressable, TextInput, Platform } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { color, espacio, radio, estiloTexto } from '../tema';
+import { formatearFecha, formatearMonto, MONEDAS, simboloMoneda } from '../logica/formato';
+import { CalendarioRango } from './calendario';
+import { categoriasConGastos, diasConGastos, filtrarGastos, FILTROS_INICIALES, contarFiltros, deClave } from '../logica/filtros';
+import { useMonto } from '../estado/moneda';
+import { efectoGastoPara } from '../logica/balances';
+import { nombreDeLista } from '../logica/miembros';
+import { categoriaPropia } from '../logica/categorias';
+import { Texto, Icono, Ayuda, Boton, Casilla, Avatar, ControlSegmentado, s } from './base';
+import { HojaInferior } from './sistema';
+
+/** Categorías: 6 de la app actual + 8 de pisos compartidos (brief 4.2) + 2 de viajes (brief 6.2). */
+export const CATEGORIAS = {
+  mercado: 'cart-outline', comida: 'restaurant-outline', transporte: 'car-outline', hogar: 'home-outline',
+  entretenimiento: 'film-outline', otro: 'ellipsis-horizontal-circle-outline',
+  arriendo: 'key-outline', luz: 'bulb-outline', wifi: 'wifi-outline', agua: 'water-outline', gas: 'flame-outline',
+  personal: 'sparkles-outline', mantenimiento: 'construct-outline', deposito: 'wallet-outline',
+  viaje: 'airplane-outline', alojamiento: 'bed-outline',
+};
+/** Orden sugerido por tipo de grupo: el tipo cambia los valores por defecto, no la estructura. */
+export const CATEGORIAS_POR_TIPO = {
+  piso: ['arriendo', 'luz', 'wifi', 'agua', 'gas', 'mercado', 'personal', 'mantenimiento', 'deposito', 'comida', 'transporte', 'otro'],
+  hogar: ['mercado', 'hogar', 'luz', 'agua', 'gas', 'wifi', 'personal', 'mantenimiento', 'transporte', 'comida', 'otro'],
+  amigos: ['comida', 'viaje', 'alojamiento', 'transporte', 'entretenimiento', 'mercado', 'otro'],
+  pareja: ['mercado', 'comida', 'hogar', 'arriendo', 'transporte', 'entretenimiento', 'viaje', 'otro'],
+};
+
+/** Las de Dividela según el tipo de grupo, y después las propias del grupo (flujo P), antes de «Otro». */
+export function categoriasDeGrupo(grupo) {
+  const base = CATEGORIAS_POR_TIPO[grupo?.tipo] ?? Object.keys(CATEGORIAS);
+  const propias = (grupo?.categoriasPropias ?? []).map((c) => c.id);
+  return [...base.filter((c) => c !== 'otro'), ...propias, 'otro'];
+}
+/** Ícono de cualquier categoría; si una propia se borró, el de «Otro». */
+export const iconoCategoria = (c) => CATEGORIAS[c] ?? categoriaPropia(c)?.icono ?? CATEGORIAS.otro;
+/** Nombre de cualquier categoría: las de Dividela se traducen; las propias se muestran como las escribió el grupo. */
+export const nombreCategoria = (c, t) => (CATEGORIAS[c] ? t(`categorias.${c}`) : categoriaPropia(c)?.nombre ?? t('categorias.otro'));
+
+// ---------- Campo de monto
+export function CampoMonto({ valor, onCambio, ayuda, error, etiqueta, moneda, onMoneda }) {
+  const { t } = useTranslation();
+  const { simbolo, moneda: actual } = useMonto(moneda);
+  const [foco, setFoco] = useState(false);
+  return (
+    <View style={{ gap: espacio[4] }}>
+      <Texto variante="etiqueta">{etiqueta}</Texto>
+      <View style={[s.caja, { flexDirection: 'row', alignItems: 'center', gap: espacio[4], backgroundColor: color.fondoSuperficie },
+        foco && { borderColor: color.bordeFoco, borderWidth: 2 }, error && { borderColor: color.estadoError, borderWidth: 2 }]}>
+        {onMoneda ? (
+          // Viajes (flujo G): la moneda se cambia desde el mismo campo, sin agregar pasos al gasto de siempre.
+          <Pressable onPress={onMoneda} accessibilityRole="button" accessibilityLabel={`${t('viaje.moneda')}: ${t(`monedas.${actual}`)}`} hitSlop={8}
+            style={({ focused }) => [{ flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 40, paddingHorizontal: espacio[8], borderRadius: radio.completo,
+              backgroundColor: color.fondoSutil }, focused && s.foco]}>
+            <Texto variante="h3" color={color.textoPrincipal}>{simbolo}</Texto>
+            {/* El código solo si el símbolo no lo dice ya (US$ sí lo dice; $ o ฿ no). */}
+            {!/[A-Za-z]/.test(simbolo) && <Texto variante="leyenda" color={color.textoSecundario}>{actual}</Texto>}
+            <Icono nombre="chevron-down" tam={16} color={color.textoSecundario} />
+          </Pressable>
+        ) : <Texto variante="montoGrande" color={color.textoSecundario}>{simbolo}</Texto>}
+        <TextInput value={valor} onChangeText={onCambio} keyboardType="decimal-pad" inputMode="decimal" placeholder="0"
+          accessibilityLabel={etiqueta} placeholderTextColor={color.textoDeshabilitado}
+          onFocus={() => setFoco(true)} onBlur={() => setFoco(false)}
+          style={[estiloTexto('montoGrande'), { flex: 1, color: color.textoPrincipal, minWidth: 0 }, Platform.OS === 'web' && { outlineStyle: 'none' }]} />
+      </View>
+      <Ayuda texto={error || ayuda} error={!!error} />
+    </View>
+  );
+}
+
+// ---------- Tarjeta de balance: Te deben / Debes / Al día (flecha + texto, no solo color).
+// Tarjeta centrada: antetítulo «TU BALANCE», monto grande, píldora con el estado y acción de contorno debajo.
+export function TarjetaBalance({ neto, detalle, porConfirmar = 0, accion }) {
+  const { t, i18n } = useTranslation();
+  const { fm } = useMonto();
+  const estado = neto > 0 ? 'teDeben' : neto < 0 ? 'debes' : 'alDia';
+  const cfg = {
+    teDeben: ['arrow-down', color.balanceTeDeben, color.balanceTeDebenFondo, color.balanceTeDeben],
+    debes: ['arrow-up', color.balanceDebes, color.balanceDebesFondo, color.balanceDebes],
+    alDia: ['checkmark', color.textoSecundario, color.bordeSutil, color.textoPrincipal],
+  }[estado];
+  // El espaciado entre letras se ve mal en devanagari: solo en es/en.
+  const antetitulo = i18n.language === 'hi' ? {} : { letterSpacing: 1.2, textTransform: 'uppercase' };
+  return (
+    <View style={{ backgroundColor: color.fondoSutil, borderRadius: radio.l, paddingVertical: espacio[24], paddingHorizontal: espacio[16], gap: espacio[12], alignItems: 'center' }}>
+      <Texto variante="etiqueta" color={color.textoSecundario} style={antetitulo}>{t('balance.titulo')}</Texto>
+      <Texto variante="montoGrande" color={cfg[3]} style={{ textAlign: 'center' }} accessibilityLabel={`${t(`balance.${estado}`)} ${fm(Math.abs(neto))}`}>
+        {fm(Math.abs(neto))}
+      </Texto>
+      <View style={[s.insignia, { alignSelf: 'center', gap: espacio[8], paddingVertical: 6, paddingHorizontal: espacio[16], backgroundColor: cfg[2] }]}>
+        <Icono nombre={cfg[0]} tam={18} color={cfg[1]} />
+        <Texto variante="baseEnfasis" color={estado === 'alDia' ? color.textoPrincipal : cfg[1]}>{t(`balance.${estado}Pildora`)}</Texto>
+      </View>
+      {!!detalle && <Texto variante="pequeno" color={color.textoSecundario} style={{ textAlign: 'center' }}>{detalle}</Texto>}
+      {porConfirmar > 0 && (
+        <View style={s.fila4}>
+          <Icono nombre="time-outline" tam={16} color={color.balancePorConfirmar} />
+          <Texto variante="pequeno" color={color.balancePorConfirmar}>{t('balance.porConfirmar', { monto: fm(porConfirmar) })}</Texto>
+        </View>
+      )}
+      {!!accion && <View style={{ alignSelf: 'stretch', marginTop: espacio[4] }}>{accion}</View>}
+    </View>
+  );
+}
+
+// ---------- Balance por moneda (viajes, flujo G): «Debes ฿1.200» y «Te deben US$25» + total aproximado.
+export function TarjetaBalanceMonedas({ titulo, porMoneda, aprox, monedaPersona, texto, accion }) {
+  const { t, i18n } = useTranslation();
+  const filas = Object.entries(porMoneda);
+  return (
+    <View style={s.tarjeta}>
+      <Texto variante="etiqueta" color={color.textoSecundario}>{titulo}</Texto>
+      {filas.length === 0 && (
+        <View style={s.fila4}>
+          <Icono nombre="checkmark-circle" tam={20} color={color.balanceSaldado} />
+          <Texto>{t('viaje.alDia')}</Texto>
+        </View>
+      )}
+      {filas.map(([m, v]) => {
+        const debes = v < 0;
+        const col = debes ? color.balanceDebes : color.balanceTeDeben;
+        return (
+          <View key={m} style={{ flexDirection: 'row', alignItems: 'center', gap: espacio[8] }}>
+            <View style={[s.insignia, { backgroundColor: debes ? color.balanceDebesFondo : color.balanceTeDebenFondo }]}>
+              <Icono nombre={debes ? 'arrow-up' : 'arrow-down'} tam={16} color={col} />
+              <Texto variante="etiqueta" color={col}>{t(debes ? 'balance.debes' : 'balance.teDeben')}</Texto>
+            </View>
+            <Texto variante="montoMediano" color={col} style={{ flex: 1, textAlign: 'right' }}>{formatearMonto(Math.abs(v), i18n.language, m)}</Texto>
+          </View>
+        );
+      })}
+      {filas.length > 0 && aprox !== undefined && (
+        <Texto variante="pequeno" color={color.textoSecundario}>
+          {t(aprox < 0 ? 'viaje.aproxDebes' : 'viaje.aproxTeDeben', { monto: formatearMonto(Math.abs(aprox), i18n.language, monedaPersona) })}
+        </Texto>
+      )}
+      {!!texto && <Texto variante="pequeno" color={color.textoSecundario}>{texto}</Texto>}
+      {accion}
+    </View>
+  );
+}
+
+// ---------- Fila de gasto
+export function FilaGasto({ gasto, miembros, usuarioId, onPress }) {
+  const { t, i18n } = useTranslation();
+  const { fm } = useMonto(gasto.moneda);
+  const efecto = efectoGastoPara(gasto, usuarioId);
+  const pagador = nombreDeLista(miembros, gasto.pagadoPor, t); // incluye a quien salió del grupo (flujo K)
+  const [etq, col] = efecto === null ? [t('fila.noParticipas'), color.textoSecundario]
+    : efecto > 0 ? [t('balance.teDeben'), color.balanceTeDeben] : efecto < 0 ? [t('balance.debes'), color.balanceDebes] : [t('balance.alDia'), color.textoSecundario];
+  const quien = gasto.pagadoPor === usuarioId ? t('fila.pagaste') : t('fila.pago', { nombre: pagador });
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} accessibilityRole={onPress ? 'button' : undefined}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: espacio[12], minHeight: 72, paddingVertical: espacio[12], paddingHorizontal: espacio[16], backgroundColor: color.fondoSuperficie }}>
+      <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: color.fondoSutil, alignItems: 'center', justifyContent: 'center' }}>
+        <Icono nombre={iconoCategoria(gasto.categoria)} tam={20} color={color.textoSecundario} />
+      </View>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Texto variante="baseEnfasis" numberOfLines={1}>{gasto.descripcion}</Texto>
+        <Texto variante="pequeno" color={color.textoSecundario} numberOfLines={1}>
+          {quien} · {fm(gasto.monto)} · {formatearFecha(gasto.fecha, i18n.language)}{gasto.recurrente ? ` · ${t('fila.recurrente')}` : ''}
+        </Texto>
+      </View>
+      <View style={{ alignItems: 'flex-end', gap: 2 }}>
+        <Texto variante="leyenda" color={col}>{etq}</Texto>
+        <Texto variante="baseEnfasis" color={col}>{efecto ? fm(Math.abs(efecto)) : '—'}</Texto>
+      </View>
+    </Pressable>
+  );
+}
+
+// ---------- Selector de miembros (fila con casilla)
+export function FilaMiembro({ nombre, nombreAvatar, incluido, onCambio, derecha }) {
+  const { t } = useTranslation();
+  return (
+    <Pressable onPress={() => onCambio(!incluido)} accessibilityRole="checkbox" accessibilityState={{ checked: incluido }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: espacio[8], minHeight: 56, paddingLeft: espacio[4], paddingRight: espacio[16], backgroundColor: color.fondoSuperficie }}>
+      <Casilla marcada={incluido} onCambio={onCambio} etiqueta={nombre} />
+      <Avatar nombre={nombreAvatar ?? nombre} />
+      <Texto style={{ flex: 1 }} color={incluido ? color.textoPrincipal : color.textoSecundario} numberOfLines={1}>{nombre}</Texto>
+      {incluido ? derecha : <Texto variante="baseEnfasis" color={color.textoSecundario}>{t('gasto.noParticipa')}</Texto>}
+    </Pressable>
+  );
+}
+
+// ---------- Selector de tipo de grupo
+export const ICONO_TIPO = { piso: 'bed-outline', hogar: 'home-outline', amigos: 'people-outline', pareja: 'heart-outline' };
+export function TarjetaTipoGrupo({ tipo, seleccionado, onPress }) {
+  const { t } = useTranslation();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected: seleccionado }}
+      style={({ focused }) => [{ flexBasis: '47%', flexGrow: 1, padding: espacio[16], gap: espacio[8], borderRadius: radio.l,
+        backgroundColor: seleccionado ? color.accionSecundaria : color.fondoSuperficie, borderWidth: seleccionado ? 2 : 1,
+        borderColor: seleccionado ? color.accionPrimaria : color.bordeControl }, focused && s.foco]}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+        <Icono nombre={ICONO_TIPO[tipo]} tam={28} color={seleccionado ? color.accionSecundariaTexto : color.textoPrincipal} />
+        {seleccionado && <Icono nombre="checkmark-circle" tam={20} color={color.accionPrimaria} />}
+      </View>
+      <Texto variante="baseEnfasis" color={seleccionado ? color.accionSecundariaTexto : color.textoPrincipal}>{t(`tipos.${tipo}.nombre`)}</Texto>
+      <Texto variante="pequeno" color={color.textoSecundario}>{t(`tipos.${tipo}.desc`)}</Texto>
+    </Pressable>
+  );
+}
+
+// ---------- Fila de saldo entre dos personas (dentro del grupo)
+export function FilaSaldo({ nombre, monto, moneda, nota, debes, onAccion, textoAccion, onSecundaria, textoSecundaria }) {
+  const { t } = useTranslation();
+  const { fm } = useMonto(moneda);
+  return (
+    <View style={[s.tarjeta, { gap: espacio[8] }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: espacio[12] }}>
+        <Avatar nombre={nombre} />
+        <View style={{ flex: 1 }}>
+          <Texto variante="pequeno" color={color.textoSecundario}>{debes ? t('grupo.leDebesA', { nombre }) : t('grupo.teDebe', { nombre })}</Texto>
+          <Texto variante="montoMediano" color={debes ? color.balanceDebes : color.balanceTeDeben}>{fm(monto)}</Texto>
+          {!!nota && <Texto variante="leyenda" color={color.textoSecundario}>{nota}</Texto>}
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: espacio[8], flexWrap: 'wrap' }}>
+        <Boton texto={textoAccion} estilo={debes ? 'primario' : 'secundario'} onPress={onAccion} style={{ flexGrow: 1 }} />
+        {onSecundaria && <Boton texto={textoSecundaria} estilo="fantasma" onPress={onSecundaria} style={{ flexGrow: 1 }} />}
+      </View>
+    </View>
+  );
+}
+
+// ---------- Selector de moneda: lista de opciones (7 no caben en un control segmentado).
+// Cada fila muestra símbolo, nombre en el idioma de la persona y código ISO, para distinguir los «$».
+export function SelectorMoneda({ valor, onCambio, etiqueta }) {
+  const { t, i18n } = useTranslation();
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={etiqueta} style={{ borderRadius: radio.l, borderWidth: 1, borderColor: color.bordeSutil, backgroundColor: color.fondoSuperficie, overflow: 'hidden' }}>
+      {MONEDAS.map((m, i) => {
+        const sel = m === valor;
+        return (
+          <Pressable key={m} onPress={() => onCambio(m)} accessibilityRole="radio" accessibilityState={{ selected: sel }}
+            accessibilityLabel={`${t(`monedas.${m}`)}, ${m}`}
+            style={({ focused }) => [{ flexDirection: 'row', alignItems: 'center', gap: espacio[12], minHeight: 56, paddingHorizontal: espacio[16],
+              borderTopWidth: i ? 1 : 0, borderTopColor: color.bordeSutil, backgroundColor: sel ? color.accionSecundaria : 'transparent' }, focused && s.foco]}>
+            <View style={{ minWidth: 40, height: 32, borderRadius: radio.s, backgroundColor: color.fondoSutil, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espacio[4] }}>
+              <Texto variante="baseEnfasis">{simboloMoneda(m, i18n.language)}</Texto>
+            </View>
+            <Texto style={{ flex: 1 }} color={sel ? color.accionSecundariaTexto : color.textoPrincipal}>{t(`monedas.${m}`)}</Texto>
+            <Texto variante="pequeno" color={color.textoSecundario}>{m}</Texto>
+            {sel && <Icono nombre="checkmark" tam={20} color={color.accionSecundariaTexto} />}
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+// ---------- Filtros de gastos: un botón «Filtrar» abre una hoja con orden, rango de fechas (calendario) y tipo.
+// Lo aplicado se ve como chips quitables encima de la lista.
+export { contarFiltros };
+
+/** «8 dic – 14 dic» o «8 dic» si es un solo día. */
+export function textoRango(desde, hasta, idioma) {
+  const f = (k) => formatearFecha(deClave(k).toISOString(), idioma);
+  return !hasta || hasta === desde ? f(desde) : `${f(desde)} – ${f(hasta)}`;
+}
+
+export function BotonFiltrar({ conteo, onPress }) {
+  const { t } = useTranslation();
+  const activo = conteo > 0;
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" hitSlop={4}
+      accessibilityLabel={activo ? t('filtros.filtrarActivos', { count: conteo }) : t('filtros.filtrar')}
+      style={({ focused, pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: espacio[4], minHeight: 40, paddingHorizontal: espacio[12],
+        borderRadius: radio.completo, borderWidth: activo ? 1.5 : 1, borderColor: activo ? color.accionPrimaria : color.bordeControl,
+        backgroundColor: activo ? color.accionSecundaria : pressed ? color.fondoSutil : color.fondoSuperficie }, focused && s.foco]}>
+      <Icono nombre="options-outline" tam={18} color={activo ? color.accionSecundariaTexto : color.textoPrincipal} />
+      <Texto variante="etiqueta" color={activo ? color.accionSecundariaTexto : color.textoPrincipal}>{t('filtros.filtrar')}</Texto>
+      {activo && (
+        <View style={{ minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 4, backgroundColor: color.accionPrimaria, alignItems: 'center', justifyContent: 'center' }}>
+          <Texto variante="leyenda" color={color.textoSobreColor}>{conteo}</Texto>
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/** Chip compacto de la hoja de filtros: 32 de alto (+ hitSlop = 40), ícono de 16 a la altura de la letra. */
+function ChipCompacto({ etiqueta, icono, seleccionado, onPress, rol = 'radio' }) {
+  const col = seleccionado ? color.accionSecundariaTexto : color.textoPrincipal;
+  return (
+    <Pressable onPress={onPress} accessibilityRole={rol} accessibilityState={rol === 'checkbox' ? { checked: !!seleccionado } : { selected: !!seleccionado }} accessibilityLabel={etiqueta} hitSlop={4}
+      style={({ focused }) => [{ flexDirection: 'row', alignItems: 'center', gap: espacio[4], minHeight: 32, paddingHorizontal: espacio[12], borderRadius: radio.completo,
+        borderWidth: seleccionado ? 1.5 : 1, borderColor: seleccionado ? color.accionPrimaria : color.bordeControl,
+        backgroundColor: seleccionado ? color.accionSecundaria : color.fondoSuperficie }, focused && s.foco]}>
+      <Icono nombre={seleccionado ? 'checkmark' : icono} tam={16} color={seleccionado ? col : color.textoSecundario} />
+      <Texto variante="etiqueta" color={col}>{etiqueta}</Texto>
+    </Pressable>
+  );
+}
+
+/** Se monta al abrir: arranca con los filtros actuales y solo se aplican al tocar «Ver N gastos». */
+export function HojaFiltros({ gastos, filtros, onAplicar, onCerrar, ordenCategorias }) {
+  const { t, i18n } = useTranslation();
+  const [borrador, setBorrador] = useState(filtros);
+  const cambiar = (c) => setBorrador((b) => ({ ...b, ...c }));
+  const alternarTipo = (c) => setBorrador((b) => ({ ...b, categorias: b.categorias.includes(c) ? b.categorias.filter((x) => x !== c) : [...b.categorias, c] }));
+  const categorias = categoriasConGastos(gastos, ordenCategorias);
+  const n = filtrarGastos(gastos, borrador).length;
+  const ultimo = gastos.reduce((a, g) => (g.fecha > a ? g.fecha : a), '');
+  return (
+    <HojaInferior visible onCerrar={onCerrar} titulo={t('filtros.titulo')}
+      pie={<>
+        <Boton texto={t('filtros.ver', { count: n })} onPress={() => onAplicar(borrador)} deshabilitado={n === 0} anchoCompleto />
+        <Boton texto={t('filtros.limpiar')} estilo="fantasma" onPress={() => setBorrador(FILTROS_INICIALES)} anchoCompleto />
+      </>}>
+      <View style={{ gap: espacio[24], paddingHorizontal: espacio[16], paddingTop: espacio[4] }}>
+        <View style={{ gap: espacio[8] }}>
+          <Texto variante="etiqueta">{t('filtros.ordenarPor')}</Texto>
+          <ControlSegmentado etiqueta={t('filtros.ordenarPor')} valor={borrador.orden} onCambio={(o) => cambiar({ orden: o })}
+            opciones={[{ valor: 'recientes', etiqueta: t('filtros.recientesCorto') }, { valor: 'antiguos', etiqueta: t('filtros.antiguosCorto') }]} />
+        </View>
+
+        <View style={{ gap: espacio[8] }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espacio[8] }}>
+            <Texto variante="etiqueta">{t('filtros.fecha')}</Texto>
+            <ChipCompacto etiqueta={t('filtros.todasFechas')} icono="calendar-outline" seleccionado={!borrador.desde} onPress={() => cambiar({ desde: null, hasta: null })} />
+          </View>
+          <CalendarioRango desde={borrador.desde} hasta={borrador.hasta} onCambio={(desde, hasta) => cambiar({ desde, hasta })}
+            marcados={diasConGastos(gastos)} mesInicial={borrador.desde ?? (ultimo || undefined)} />
+          <Texto variante="pequeno" color={color.textoSecundario} accessibilityLiveRegion="polite">
+            {!borrador.desde ? t('filtros.rangoAyuda')
+              : !borrador.hasta ? t('filtros.rangoUnDia', { dia: textoRango(borrador.desde, null, i18n.language) })
+                : textoRango(borrador.desde, borrador.hasta, i18n.language)}
+          </Texto>
+        </View>
+
+        <View style={{ gap: espacio[8] }}>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: espacio[8] }}>
+            <Texto variante="etiqueta">{t('filtros.tipo')}</Texto>
+            <Texto variante="leyenda" color={color.textoSecundario}>{t('filtros.variosTipos')}</Texto>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio[8] }}>
+            <ChipCompacto etiqueta={t('filtros.todosTipos')} icono="apps-outline" seleccionado={borrador.categorias.length === 0} onPress={() => cambiar({ categorias: [] })} rol="checkbox" />
+            {categorias.map((c) => <ChipCompacto key={c} etiqueta={nombreCategoria(c, t)} icono={iconoCategoria(c)} seleccionado={borrador.categorias.includes(c)} onPress={() => alternarTipo(c)} rol="checkbox" />)}
+          </View>
+        </View>
+      </View>
+    </HojaInferior>
+  );
+}
+
+/** Chips de lo que está aplicado, cada uno con ✕ para quitarlo sin abrir la hoja. */
+export function FiltrosActivos({ filtros, onCambio }) {
+  const { t, i18n } = useTranslation();
+  const chips = [
+    filtros.orden !== 'recientes' && { k: 'orden', etiqueta: t('filtros.antiguosCorto'), icono: 'arrow-up-outline', quitar: { orden: 'recientes' } },
+    filtros.desde && { k: 'fecha', etiqueta: textoRango(filtros.desde, filtros.hasta, i18n.language), icono: 'calendar-outline', quitar: { desde: null, hasta: null } },
+  ].filter(Boolean).concat(filtros.categorias.map((c) => ({ k: `cat-${c}`, etiqueta: nombreCategoria(c, t), icono: iconoCategoria(c),
+    quitar: { categorias: filtros.categorias.filter((x) => x !== c) } })));
+  if (chips.length === 0) return null;
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio[8] }}>
+      {chips.map((c) => (
+        <Pressable key={c.k} onPress={() => onCambio({ ...filtros, ...c.quitar })} accessibilityRole="button" accessibilityLabel={t('filtros.quitarUno', { filtro: c.etiqueta })} hitSlop={4}
+          style={({ focused }) => [{ flexDirection: 'row', alignItems: 'center', gap: espacio[4], minHeight: 32, paddingLeft: espacio[12], paddingRight: espacio[8],
+            borderRadius: radio.completo, backgroundColor: color.accionSecundaria }, focused && s.foco]}>
+          <Icono nombre={c.icono} tam={16} color={color.accionSecundariaTexto} />
+          <Texto variante="etiqueta" color={color.accionSecundariaTexto}>{c.etiqueta}</Texto>
+          <Icono nombre="close" tam={16} color={color.accionSecundariaTexto} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
