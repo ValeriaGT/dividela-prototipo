@@ -311,7 +311,22 @@
   },
   "actividad": {
     "titulo": "Activity",
-    "vacio": "Your groups' expenses and payments will show up here."
+    "vacio": "Your groups' expenses and payments will show up here.",
+    "filtrosTitulo": "Filter activity",
+    "grupo": "Group",
+    "todosGrupos": "All groups",
+    "todosTipos": "Everything",
+    "tipos": {
+      "gasto": "Expenses",
+      "pago": "Payments"
+    },
+    "ver_one": "Show {{count}} item",
+    "ver_other": "Show {{count}} items",
+    "conteo_one": "{{count}} item",
+    "conteo_other": "{{count}} items",
+    "conteoFiltrado_one": "{{count}} of {{total}} items",
+    "conteoFiltrado_other": "{{count}} of {{total}} items",
+    "sinResultados": "No activity matches these filters."
   },
   "cuenta": {
     "titulo": "Account",

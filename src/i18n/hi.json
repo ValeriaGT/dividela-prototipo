@@ -312,7 +312,22 @@
   },
   "actividad": {
     "titulo": "गतिविधि",
-    "vacio": "यहाँ आपके ग्रुप के खर्च और भुगतान दिखेंगे।"
+    "vacio": "यहाँ आपके ग्रुप के खर्च और भुगतान दिखेंगे।",
+    "filtrosTitulo": "गतिविधि फ़िल्टर करें",
+    "grupo": "ग्रुप",
+    "todosGrupos": "सभी ग्रुप",
+    "todosTipos": "सब कुछ",
+    "tipos": {
+      "gasto": "खर्च",
+      "pago": "भुगतान"
+    },
+    "ver_one": "{{count}} गतिविधि देखें",
+    "ver_other": "{{count}} गतिविधियाँ देखें",
+    "conteo_one": "{{count}} गतिविधि",
+    "conteo_other": "{{count}} गतिविधियाँ",
+    "conteoFiltrado_one": "{{total}} में से {{count}} गतिविधि",
+    "conteoFiltrado_other": "{{total}} में से {{count}} गतिविधियाँ",
+    "sinResultados": "इन फ़िल्टर से कोई गतिविधि नहीं मिली।"
   },
   "cuenta": {
     "titulo": "खाता",

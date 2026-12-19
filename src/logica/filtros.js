@@ -36,3 +36,20 @@ export function filtrarGastos(gastos, { desde, hasta, categorias = [], orden }) 
 }
 
 export const contarFiltros = (f) => (f.desde ? 1 : 0) + f.categorias.length + (f.orden !== 'recientes' ? 1 : 0);
+
+// ---------- Actividad (todos los grupos): mismos filtros de fecha y orden, más grupo y tipo de movimiento.
+// [SUPUESTO] «Tipo» en Actividad es el tipo de movimiento (gasto o pago); las categorías se filtran dentro de cada grupo.
+export const TIPOS_ACTIVIDAD = ['gasto', 'pago'];
+export const FILTROS_ACTIVIDAD = { desde: null, hasta: null, grupos: [], tipos: [], orden: 'recientes' };
+
+/** items: { tipo: 'gasto'|'pago', fecha, g: grupo }. Grupos y tipos se suman entre sí; fecha, grupo y tipo se cruzan. */
+export function filtrarActividad(items, { desde, hasta, grupos = [], tipos = [], orden }) {
+  const fin = hasta ?? desde;
+  const lista = items.filter((it) => {
+    const dia = claveDia(it.fecha);
+    return (!desde || (dia >= desde && dia <= fin)) && (grupos.length === 0 || grupos.includes(it.g.id)) && (tipos.length === 0 || tipos.includes(it.tipo));
+  });
+  return lista.sort((a, b) => (orden === 'antiguos' ? a.fecha.localeCompare(b.fecha) : b.fecha.localeCompare(a.fecha)));
+}
+
+export const contarFiltrosActividad = (f) => (f.desde ? 1 : 0) + f.grupos.length + f.tipos.length + (f.orden !== 'recientes' ? 1 : 0);

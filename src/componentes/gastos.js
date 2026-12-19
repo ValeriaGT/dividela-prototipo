@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { color, espacio, radio, estiloTexto } from '../tema';
 import { formatearFecha, formatearMonto, MONEDAS, simboloMoneda } from '../logica/formato';
 import { CalendarioRango } from './calendario';
-import { categoriasConGastos, diasConGastos, filtrarGastos, FILTROS_INICIALES, contarFiltros, deClave } from '../logica/filtros';
+import { categoriasConGastos, diasConGastos, filtrarGastos, FILTROS_INICIALES, contarFiltros, deClave,
+  filtrarActividad, FILTROS_ACTIVIDAD, TIPOS_ACTIVIDAD, contarFiltrosActividad } from '../logica/filtros';
 import { useMonto } from '../estado/moneda';
 import { efectoGastoPara } from '../logica/balances';
 import { nombreDeLista } from '../logica/miembros';
@@ -255,7 +256,7 @@ export function SelectorMoneda({ valor, onCambio, etiqueta }) {
 
 // ---------- Filtros de gastos: un botón «Filtrar» abre una hoja con orden, rango de fechas (calendario) y tipo.
 // Lo aplicado se ve como chips quitables encima de la lista.
-export { contarFiltros };
+export { contarFiltros, contarFiltrosActividad };
 
 /** «8 dic – 14 dic» o «8 dic» si es un solo día. */
 export function textoRango(desde, hasta, idioma) {
@@ -356,11 +357,16 @@ export function FiltrosActivos({ filtros, onCambio }) {
     filtros.desde && { k: 'fecha', etiqueta: textoRango(filtros.desde, filtros.hasta, i18n.language), icono: 'calendar-outline', quitar: { desde: null, hasta: null } },
   ].filter(Boolean).concat(filtros.categorias.map((c) => ({ k: `cat-${c}`, etiqueta: nombreCategoria(c, t), icono: iconoCategoria(c),
     quitar: { categorias: filtros.categorias.filter((x) => x !== c) } })));
+  return <ChipsQuitables chips={chips} onQuitar={(c) => onCambio({ ...filtros, ...c.quitar })} />;
+}
+
+function ChipsQuitables({ chips, onQuitar }) {
+  const { t } = useTranslation();
   if (chips.length === 0) return null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio[8] }}>
       {chips.map((c) => (
-        <Pressable key={c.k} onPress={() => onCambio({ ...filtros, ...c.quitar })} accessibilityRole="button" accessibilityLabel={t('filtros.quitarUno', { filtro: c.etiqueta })} hitSlop={4}
+        <Pressable key={c.k} onPress={() => onQuitar(c)} accessibilityRole="button" accessibilityLabel={t('filtros.quitarUno', { filtro: c.etiqueta })} hitSlop={4}
           style={({ focused }) => [{ flexDirection: 'row', alignItems: 'center', gap: espacio[4], minHeight: 32, paddingLeft: espacio[12], paddingRight: espacio[8],
             borderRadius: radio.completo, backgroundColor: color.accionSecundaria }, focused && s.foco]}>
           <Icono nombre={c.icono} tam={16} color={color.accionSecundariaTexto} />
@@ -370,4 +376,82 @@ export function FiltrosActivos({ filtros, onCambio }) {
       ))}
     </View>
   );
+}
+
+// ---------- Filtros de Actividad (todos los grupos): orden, fecha, grupo y tipo de movimiento.
+const ICONO_MOVIMIENTO = { gasto: 'receipt-outline', pago: 'swap-horizontal-outline' };
+
+/** Igual que HojaFiltros, con grupo y tipo de movimiento. Se aplica al tocar «Ver N movimientos». */
+export function HojaFiltrosActividad({ items, grupos, filtros, onAplicar, onCerrar }) {
+  const { t, i18n } = useTranslation();
+  const [borrador, setBorrador] = useState(filtros);
+  const cambiar = (c) => setBorrador((b) => ({ ...b, ...c }));
+  const alternar = (campo, v) => setBorrador((b) => ({ ...b, [campo]: b[campo].includes(v) ? b[campo].filter((x) => x !== v) : [...b[campo], v] }));
+  const n = filtrarActividad(items, borrador).length;
+  const ultimo = items.reduce((a, it) => (it.fecha > a ? it.fecha : a), '');
+  const titulo = (texto, ayuda) => (
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: espacio[8] }}>
+      <Texto variante="etiqueta">{texto}</Texto>
+      {!!ayuda && <Texto variante="leyenda" color={color.textoSecundario}>{ayuda}</Texto>}
+    </View>
+  );
+  return (
+    <HojaInferior visible onCerrar={onCerrar} titulo={t('actividad.filtrosTitulo')}
+      pie={<>
+        <Boton texto={t('actividad.ver', { count: n })} onPress={() => onAplicar(borrador)} deshabilitado={n === 0} anchoCompleto />
+        <Boton texto={t('filtros.limpiar')} estilo="fantasma" onPress={() => setBorrador(FILTROS_ACTIVIDAD)} anchoCompleto />
+      </>}>
+      <View style={{ gap: espacio[24], paddingHorizontal: espacio[16], paddingTop: espacio[4] }}>
+        <View style={{ gap: espacio[8] }}>
+          <Texto variante="etiqueta">{t('filtros.ordenarPor')}</Texto>
+          <ControlSegmentado etiqueta={t('filtros.ordenarPor')} valor={borrador.orden} onCambio={(o) => cambiar({ orden: o })}
+            opciones={[{ valor: 'recientes', etiqueta: t('filtros.recientesCorto') }, { valor: 'antiguos', etiqueta: t('filtros.antiguosCorto') }]} />
+        </View>
+
+        <View style={{ gap: espacio[8] }}>
+          {titulo(t('actividad.grupo'), grupos.length > 1 ? t('filtros.variosTipos') : null)}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio[8] }}>
+            <ChipCompacto etiqueta={t('actividad.todosGrupos')} icono="albums-outline" seleccionado={borrador.grupos.length === 0} onPress={() => cambiar({ grupos: [] })} rol="checkbox" />
+            {grupos.map((g) => <ChipCompacto key={g.id} etiqueta={g.nombre} icono={ICONO_TIPO[g.tipo] ?? 'people-outline'} seleccionado={borrador.grupos.includes(g.id)} onPress={() => alternar('grupos', g.id)} rol="checkbox" />)}
+          </View>
+        </View>
+
+        <View style={{ gap: espacio[8] }}>
+          {titulo(t('filtros.tipo'))}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio[8] }}>
+            <ChipCompacto etiqueta={t('actividad.todosTipos')} icono="apps-outline" seleccionado={borrador.tipos.length === 0} onPress={() => cambiar({ tipos: [] })} rol="checkbox" />
+            {TIPOS_ACTIVIDAD.map((tp) => <ChipCompacto key={tp} etiqueta={t(`actividad.tipos.${tp}`)} icono={ICONO_MOVIMIENTO[tp]} seleccionado={borrador.tipos.includes(tp)} onPress={() => alternar('tipos', tp)} rol="checkbox" />)}
+          </View>
+        </View>
+
+        <View style={{ gap: espacio[8] }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: espacio[8] }}>
+            <Texto variante="etiqueta">{t('filtros.fecha')}</Texto>
+            <ChipCompacto etiqueta={t('filtros.todasFechas')} icono="calendar-outline" seleccionado={!borrador.desde} onPress={() => cambiar({ desde: null, hasta: null })} />
+          </View>
+          <CalendarioRango desde={borrador.desde} hasta={borrador.hasta} onCambio={(desde, hasta) => cambiar({ desde, hasta })}
+            marcados={diasConGastos(items)} mesInicial={borrador.desde ?? (ultimo || undefined)} />
+          <Texto variante="pequeno" color={color.textoSecundario} accessibilityLiveRegion="polite">
+            {!borrador.desde ? t('filtros.rangoAyuda')
+              : !borrador.hasta ? t('filtros.rangoUnDia', { dia: textoRango(borrador.desde, null, i18n.language) })
+                : textoRango(borrador.desde, borrador.hasta, i18n.language)}
+          </Texto>
+        </View>
+      </View>
+    </HojaInferior>
+  );
+}
+
+export function FiltrosActivosActividad({ filtros, grupos, onCambio }) {
+  const { t, i18n } = useTranslation();
+  const chips = [
+    filtros.orden !== 'recientes' && { k: 'orden', etiqueta: t('filtros.antiguosCorto'), icono: 'arrow-up-outline', quitar: { orden: 'recientes' } },
+    filtros.desde && { k: 'fecha', etiqueta: textoRango(filtros.desde, filtros.hasta, i18n.language), icono: 'calendar-outline', quitar: { desde: null, hasta: null } },
+    ...filtros.grupos.map((id) => {
+      const g = grupos.find((x) => x.id === id);
+      return { k: `g-${id}`, etiqueta: g?.nombre ?? '—', icono: ICONO_TIPO[g?.tipo] ?? 'people-outline', quitar: { grupos: filtros.grupos.filter((x) => x !== id) } };
+    }),
+    ...filtros.tipos.map((tp) => ({ k: `t-${tp}`, etiqueta: t(`actividad.tipos.${tp}`), icono: ICONO_MOVIMIENTO[tp], quitar: { tipos: filtros.tipos.filter((x) => x !== tp) } })),
+  ].filter(Boolean);
+  return <ChipsQuitables chips={chips} onQuitar={(c) => onCambio({ ...filtros, ...c.quitar })} />;
 }

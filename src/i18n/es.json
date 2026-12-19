@@ -311,7 +311,22 @@
   },
   "actividad": {
     "titulo": "Actividad",
-    "vacio": "Aquí verás los gastos y pagos de tus grupos."
+    "vacio": "Aquí verás los gastos y pagos de tus grupos.",
+    "filtrosTitulo": "Filtrar actividad",
+    "grupo": "Grupo",
+    "todosGrupos": "Todos los grupos",
+    "todosTipos": "Todo",
+    "tipos": {
+      "gasto": "Gastos",
+      "pago": "Pagos"
+    },
+    "ver_one": "Ver {{count}} movimiento",
+    "ver_other": "Ver {{count}} movimientos",
+    "conteo_one": "{{count}} movimiento",
+    "conteo_other": "{{count}} movimientos",
+    "conteoFiltrado_one": "{{count}} de {{total}} movimientos",
+    "conteoFiltrado_other": "{{count}} de {{total}} movimientos",
+    "sinResultados": "No hay movimientos con estos filtros."
   },
   "cuenta": {
     "titulo": "Cuenta",
