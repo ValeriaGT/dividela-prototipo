@@ -57,7 +57,7 @@ export default function Premium() {
           <Boton texto={t('paywall.ahoraNo')} estilo="fantasma" anchoCompleto deshabilitado={ocupado} onPress={cerrar} />
         </>
       }>
-      <View style={[s.tarjeta, { backgroundColor: color.premiumFondo, gap: espacio[8] }]}>
+      <View style={[s.tarjeta, { backgroundColor: color.fondoSutil, borderColor: color.bordeControl, gap: espacio[8] }]}>
         <Texto variante="etiqueta" color={color.premiumTexto}>{t('premium.demoEtiqueta')}</Texto>
         <Texto variante="h2" accessibilityRole="header">{t('premium.sinCobro')}</Texto>
         <Texto>{t('premium.demoCondiciones')}</Texto>

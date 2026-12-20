@@ -384,7 +384,7 @@
   },
   "paywall": {
     "titulo": "Dividela Premium",
-    "probar": "Activate Premium demo",
+    "probar": "Activate Premium",
     "ahoraNo": "Not now"
   },
   "idiomas": {
@@ -457,13 +457,13 @@
   },
   "premium": {
     "titulo": "Dividela Premium",
-    "obtener": "See Premium demo",
+    "obtener": "Activate Premium",
     "corto": {
       "resumen": "Monthly summary without ads",
       "telegram": "Add expenses from Telegram",
       "foto": "Add expenses from a receipt photo"
     },
-    "activoTexto": "Premium demo access is active. You can turn it off in Subscription.",
+    "activoTexto": "Premium is active. You can manage it in Subscription.",
     "queIncluye": "What’s included",
     "largo": {
       "resumen": {
@@ -480,10 +480,10 @@
       }
     },
     "gratis": "What’s free stays free: adding expenses in the app has no limit.",
-    "ok": "Premium demo activated",
-    "demoEtiqueta": "Premium in the prototype",
-    "sinCobro": "Free to try",
-    "demoCondiciones": "Turn off the demo any time. There are no charges or automatic renewals."
+    "ok": "Premium activation simulated",
+    "demoEtiqueta": "Premium preview",
+    "sinCobro": "Premium features",
+    "demoCondiciones": "In this demo, the payment step is simulated. In production, payment will be requested before the subscription is activated."
   },
   "filtros": {
     "fecha": "Date",

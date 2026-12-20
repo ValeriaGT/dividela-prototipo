@@ -384,7 +384,7 @@
   },
   "paywall": {
     "titulo": "Dividela Premium",
-    "probar": "Activar Premium de prueba",
+    "probar": "Activar Premium",
     "ahoraNo": "Ahora no"
   },
   "idiomas": {
@@ -457,13 +457,13 @@
   },
   "premium": {
     "titulo": "Dividela Premium",
-    "obtener": "Ver Premium de prueba",
+    "obtener": "Activar Premium",
     "corto": {
       "resumen": "Resumen del mes sin anuncios",
       "telegram": "Gastos por Telegram",
       "foto": "Gastos con la foto del recibo"
     },
-    "activoTexto": "Premium de prueba está activo. Puedes desactivarlo en Suscripción.",
+    "activoTexto": "Premium está activo. Puedes gestionarlo en Suscripción.",
     "queIncluye": "Qué incluye",
     "largo": {
       "resumen": {
@@ -480,10 +480,10 @@
       }
     },
     "gratis": "Lo que ya es gratis sigue gratis: agregar gastos en la app no tiene límite.",
-    "ok": "Premium de prueba activado",
-    "demoEtiqueta": "Premium en el prototipo",
-    "sinCobro": "Prueba sin cobros",
-    "demoCondiciones": "Puedes desactivar la prueba cuando quieras. No hay cobros ni renovación automática."
+    "ok": "Activación de Premium simulada",
+    "demoEtiqueta": "Vista previa de Premium",
+    "sinCobro": "Funciones Premium",
+    "demoCondiciones": "En esta demo, el paso de pago está simulado. En producción se solicitará el pago antes de activar la suscripción."
   },
   "filtros": {
     "fecha": "Fecha",
