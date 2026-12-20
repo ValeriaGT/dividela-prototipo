@@ -350,15 +350,15 @@ export function SelectorIdioma({ valor, opciones, onCambio, titulo }) {
   );
 }
 
-// ---------- Acciones de Premium: texto azul oscuro sobre el degradado naranja de marca.
+// ---------- Acciones de Premium: texto claro sobre el degradado azul de marca.
 export function BotonDegradado({ texto, icono, onPress, cargando }) {
   return (
     <Pressable onPress={onPress} disabled={cargando} accessibilityRole="button" accessibilityLabel={texto} accessibilityState={{ busy: !!cargando }}
       style={({ pressed, focused }) => [{ alignSelf: 'stretch', borderRadius: radio.completo, overflow: 'hidden', opacity: pressed ? 0.96 : 1 }, focused && s.foco]}>
-      <LinearGradient colors={degradado.naranja} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }}
+      <LinearGradient colors={degradado.azul} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }}
         style={[s.boton, { alignSelf: 'stretch' }]}>
-        {cargando ? <ActivityIndicator color={color.textoSobreNaranja} /> : icono ? <Icono nombre={icono} tam={20} color={color.textoSobreNaranja} /> : null}
-        <Texto variante="boton" color={color.textoSobreNaranja} style={{ textAlign: "center" }}>{texto}</Texto>
+        {cargando ? <ActivityIndicator color={color.textoSobreColor} /> : icono ? <Icono nombre={icono} tam={20} color={color.textoSobreColor} /> : null}
+        <Texto variante="boton" color={color.textoSobreColor} style={{ textAlign: "center" }}>{texto}</Texto>
       </LinearGradient>
     </Pressable>
   );
