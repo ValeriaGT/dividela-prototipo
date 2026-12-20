@@ -136,8 +136,7 @@
     "titulo": "Your balance",
     "teDebenPildora": "You’re owed",
     "debesPildora": "You owe",
-    "alDiaPildora": "You’re all settled up!",
-    "verHistorial": "View history"
+    "alDiaPildora": "You’re all settled up!"
   },
   "grupo": {
     "saldos": "Balances",
@@ -147,7 +146,7 @@
     "resumen": "Monthly summary",
     "leDebesA": "You owe {{nombre}}",
     "teDebe": "{{nombre}} owes you",
-    "saldar": "Settle up",
+    "saldar": "Record payment",
     "recordar": "Remind",
     "mePago": "They paid me",
     "nadieDebe": "Nobody owes anybody",
@@ -213,7 +212,8 @@
     "editarTitulo": "Edit expense",
     "guardarCambios": "Save changes",
     "editadoOk": "Changes saved",
-    "telegramPaso1Listo": "Your account is already connected to @DividelaBot."
+    "telegramPaso1Listo": "Your account is already connected to @DividelaBot.",
+    "otrasFormas": "Other ways to add the expense"
   },
   "categorias": {
     "comida": "Eating out",
@@ -234,7 +234,7 @@
     "alojamiento": "Stay"
   },
   "saldar": {
-    "titulo": "I've paid",
+    "titulo": "Record payment",
     "leDebes": "You owe {{nombre}}",
     "texto": "Pay outside the app (UPI, bank transfer or cash), then mark it here. Dividela doesn't move money or ask for bank details.",
     "monto": "Amount you paid",
@@ -246,11 +246,13 @@
     "tapar": "Cover any account numbers first.",
     "camara": "Camera",
     "galeria": "Gallery",
-    "soloGrupo": "Only the group can see it. You can delete it.",
+    "soloGrupo": "In this demo, test profiles in the group can see the proof on this device.",
     "faltaComprobante": "Payment proof is missing. It's required when you pay by transfer or app.",
-    "confirmar": "Mark as paid",
+    "confirmar": "Send for confirmation",
     "enviado": "Done. {{nombre}} needs to confirm they received it.",
-    "montoMayor": "You owe {{monto}}. You can’t mark more than that."
+    "montoMayor": "You owe {{monto}}. You can’t mark more than that.",
+    "confirmarSinReceptor": "Record payment",
+    "registrado": "Payment recorded"
   },
   "pago": {
     "porConfirmar": "To be confirmed",
@@ -279,7 +281,8 @@
     "tePago": "{{nombre}} paid you",
     "mePagaronDebe": "{{nombre}} owes you {{monto}}. If they paid only part of it, change the amount.",
     "mePagaronMonto": "Amount they paid you",
-    "mePagaronMayor": "{{nombre}} owes you {{monto}}. You can’t mark more than that."
+    "mePagaronMayor": "{{nombre}} owes you {{monto}}. You can’t mark more than that.",
+    "comprobanteRetirado": "The proof was removed when the account was deleted. Confirm only if you received the money."
   },
   "recordar": {
     "titulo": "Send a payment reminder",
@@ -363,14 +366,8 @@
   },
   "paywall": {
     "titulo": "Dividela Premium",
-    "texto": "Log expenses faster and see the monthly summary without ads. Everything that's free stays free: adding expenses in the app has no limit.",
-    "b1": "Log expenses on Telegram",
-    "b2": "Fill in an expense from a receipt photo",
-    "nota": "Prototype: the purchase connects to RevenueCat in the real app.",
-    "probar": "Try Premium (demo)",
-    "ahoraNo": "Not now",
-    "privacidad": "Text and photos are sent to an external AI service to be read.",
-    "b3": "See the monthly summary without ads"
+    "probar": "Activate Premium demo",
+    "ahoraNo": "Not now"
   },
   "idiomas": {
     "es": "Español",
@@ -436,45 +433,39 @@
     "nadaPorUnificar": "There are no new expenses to combine.",
     "simulado": "Prototype: exchange rates are simulated, not real.",
     "detalleNotaTu": "+ adds to what you owe {{para}}; − takes it off.",
-    "detalleNotaATi": "+ adds to what {{de}} owes you; − takes it off."
+    "detalleNotaATi": "+ adds to what {{de}} owes you; − takes it off.",
+    "tasaFecha": "Exchange rate on {{fecha}}",
+    "refFecha": "Reference exchange rate on {{fecha}}"
   },
   "premium": {
     "titulo": "Dividela Premium",
-    "obtener": "Get Premium",
+    "obtener": "See Premium demo",
     "corto": {
       "resumen": "Monthly summary without ads",
       "telegram": "Add expenses from Telegram",
       "foto": "Add expenses from a receipt photo"
     },
-    "activoTexto": "You have Premium. You can cancel it in Google Play › Payments & subscriptions.",
-    "intro": "Add expenses faster and see the monthly summary without ads.",
+    "activoTexto": "Premium demo access is active. You can turn it off in Subscription.",
     "queIncluye": "What’s included",
     "largo": {
       "resumen": {
         "titulo": "Monthly summary without ads",
-        "texto": "Where the group’s money went, by category and by person. Opens right away, no video."
+        "texto": "See the summary by category and person without playing the demo video."
       },
       "telegram": {
         "titulo": "Add expenses from Telegram",
-        "texto": "Message the bot and the expense shows up in the group, without opening the app."
+        "texto": "Try the Telegram connection. Expenses from the bot are simulated."
       },
       "foto": {
         "titulo": "Fill in an expense from a receipt photo",
-        "texto": "The app reads the amount, the store and the date; you check and save."
+        "texto": "Try filling an expense with sample receipt data. Your photo is not sent for scanning."
       }
     },
     "gratis": "What’s free stays free: adding expenses in the app has no limit.",
-    "cobro": "Billing",
-    "precio": "Price",
-    "precioPorDefinir": "To be defined",
-    "cobro1": "Charged to your Google Play account, with the payment method you have there.",
-    "cobro2": "It’s a subscription: it renews automatically until you cancel it.",
-    "cobro3": "Cancel anytime in Google Play › Payments & subscriptions.",
-    "irAPagar": "Go to payment",
-    "simularCompra": "Simulate purchase",
-    "simulacionTitulo": "Google Play payment opens here",
-    "simulacionTexto": "In the real app, Google Play shows the price, your payment method and the subscribe button. Dividela never sees or stores your card details.",
-    "ok": "Done, you have Premium."
+    "ok": "Premium demo activated",
+    "demoEtiqueta": "Premium in the prototype",
+    "sinCobro": "Free to try",
+    "demoCondiciones": "Turn off the demo any time. There are no charges or automatic renewals."
   },
   "filtros": {
     "fecha": "Date",
@@ -783,17 +774,19 @@
     "boton": "Delete account",
     "titulo": "Delete account",
     "pregunta": "Delete your account?",
-    "punto1": "Your name, email, phone number and settings are erased.",
+    "punto1": "Your profile, credentials, settings and drafts are deleted. Proof you attached is removed from the history.",
     "punto2_one": "You leave your group. Your expenses, payments and balances stay as “Deleted account”, so they can be collected or paid later.",
     "punto2_other": "You leave your {{count}} groups. Your expenses, payments and balances stay as “Deleted account”, so they can be collected or paid later.",
-    "premium": "Premium isn’t canceled automatically: cancel it in Google Play, under Subscriptions.",
+    "premium": "Premium demo access ends with this account. Manage any real subscription separately on Google Play.",
     "irreversible": "This can’t be undone.",
     "entiendo": "I understand this can’t be undone",
     "confirmar": "Delete my account",
-    "ok": "Your account was deleted",
-    "soloTu": "If you’re the only person in a group, that group is deleted.",
+    "ok": "Your demo account was deleted",
+    "soloTu": "Groups where you are the only member are deleted along with their transactions.",
     "saldosTitulo": "You have pending balances",
-    "saldosTexto": "They stay in each group. Send yourself the expenses and balances before deleting your account: you won’t be able to sign in to see them afterwards."
+    "saldosTexto": "They stay in each group. Send yourself the expenses and balances before deleting your account: you won’t be able to sign in to see them afterwards.",
+    "alcance": "You are deleting the demo account “{{nombre}}” from this device.",
+    "pendientesNota": "When you leave, payments waiting for your confirmation are marked as received. Review them before deleting your account."
   },
   "exportar": {
     "titulo": "Send expenses and balances",
@@ -853,21 +846,16 @@
   "suscripcion": {
     "titulo": "Subscription",
     "gestionar": "Manage subscription",
-    "premium": "Premium",
+    "premium": "Premium demo",
     "gratis": "Free",
-    "plan": "Plan",
-    "renovacion": "Next charge",
-    "tienda": "Paid with",
-    "cambiarTitulo": "Change plan or cancel",
-    "cambiarTexto": "Google Play handles billing: you can change your plan or cancel there. If you cancel, you keep Premium until the period you already paid for ends.",
-    "abrirGooglePlay": "Open Google Play",
+    "abrirGooglePlay": "Manage subscriptions on Google Play",
     "gratisTitulo": "You’re on the free plan",
     "gratisTexto": "You can add expenses, settle up and see your balances without paying anything.",
-    "restaurarTitulo": "Already paid for Premium?",
-    "restaurarTexto": "If you bought it with this Google Play account, for example on another phone or before reinstalling the app, get it back here.",
-    "restaurar": "Restore purchase",
-    "restaurada": "We restored your Premium",
-    "sinCompras": "We didn’t find a Premium purchase on this Google Play account"
+    "demoActiva": "Premium demo is active",
+    "desactivarDemo": "Turn off Premium demo",
+    "demoDesactivada": "Premium demo turned off",
+    "gestionRealTitulo": "Google Play subscriptions",
+    "gestionRealTexto": "If you have a real subscription, manage or cancel it in your Google Play account. This demo does not create a subscription."
   },
   "telegram": {
     "fila": "Telegram",
@@ -953,5 +941,62 @@
       "corazon": "Heart",
       "planta": "Plant"
     }
+  },
+  "privacidad": {
+    "titulo": "Privacy policy",
+    "encabezado": "Privacy in Dividela",
+    "seccionCuenta": "Privacy and data",
+    "alcance": "This policy describes the Dividela prototype on this site.",
+    "soloDatosPrueba": "Use sample details and a password you do not use elsewhere. This demo stores your data on this device.",
+    "recuperacionDemo": "The demo does not send recovery emails. You can sign in with the sample account shown below.",
+    "gestionarDatos": "See how to delete a demo account",
+    "datos": {
+      "titulo": "Data this demo stores",
+      "texto": "If you create a demo account, the prototype stores your sample name, email, phone and password, as well as your profile, settings, groups, expenses, drafts and recorded payments. If you attach proof, it stays linked to the payment on this device."
+    },
+    "uso": {
+      "titulo": "How data is used",
+      "texto": "The prototype uses this data to sign you in, split expenses, calculate balances and show group history. Test profiles in a group can see its activity and proof of payment. Dividela logs payments made elsewhere and does not ask for bank details."
+    },
+    "externos": {
+      "titulo": "External services",
+      "texto": "GitHub Pages hosts this site. Ads, Premium billing and receipt scanning are simulated. The demo does not send photos to an AI provider. If you choose to share or open an external service, such as WhatsApp, Telegram or email, that service may receive what you choose to send."
+    },
+    "conservacion": {
+      "titulo": "Retention and deletion",
+      "texto": "Demo data stays on the browser or device where you created it. Delete your demo account in Account, or clear this site's storage to remove all local demo data. Manage any exports wherever you saved them."
+    }
+  },
+  "borradoWeb": {
+    "titulo": "Account deletion",
+    "encabezado": "Delete your demo account",
+    "alcance": "Open this page in the same browser and on the same device you used for the prototype. That is where the demo data is stored.",
+    "seElimina": "What is deleted",
+    "seEliminaTexto": "Your profile, credentials, settings and drafts are deleted. Proof you attached is removed from the history, and you are signed out.",
+    "seConserva": "What remains",
+    "seConservaTexto": "Shared groups keep the transactions needed to reconcile balances. Your profile appears as “Deleted account”. If you were the only member, the group and its transactions are deleted.",
+    "como": "How to delete your account",
+    "comoTexto": "Sign in to your demo account. Review what will be deleted, export any expenses you need, and confirm.",
+    "entrar": "Sign in to delete your account",
+    "revisar": "Review and delete my account",
+    "identificar": "Sign in to the demo account you want to delete."
+  },
+  "ayudaPrototipo": {
+    "titulo": "Prototype help",
+    "pagos": {
+      "titulo": "Where do I make a payment?",
+      "texto": "Pay outside Dividela. Then open the group, tap Record payment and choose how you paid. The recipient can confirm it arrived."
+    },
+    "borrador": {
+      "titulo": "Where is my draft?",
+      "texto": "Open Add expense in the same group using the same account and device. You can resume or discard the draft."
+    },
+    "cambio": {
+      "titulo": "How are balances converted?",
+      "texto": "Trip totals use a reference exchange rate. Before combining balances, the details show the rate and date used for each expense."
+    },
+    "contacto": "Report an issue",
+    "avisoPublico": "The GitHub issue tracker is public. Keep receipts and personal data out of reports.",
+    "abrir": "Open the GitHub issue tracker"
   }
 }

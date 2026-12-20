@@ -136,8 +136,7 @@
     "titulo": "Tu balance",
     "teDebenPildora": "Te deben",
     "debesPildora": "Debes",
-    "alDiaPildora": "¡Estás al día!",
-    "verHistorial": "Ver historial"
+    "alDiaPildora": "¡Estás al día!"
   },
   "grupo": {
     "saldos": "Saldos",
@@ -147,7 +146,7 @@
     "resumen": "Resumen del mes",
     "leDebesA": "Le debes a {{nombre}}",
     "teDebe": "{{nombre}} te debe",
-    "saldar": "Saldar",
+    "saldar": "Registrar pago",
     "recordar": "Recordar",
     "mePago": "Me pagó",
     "nadieDebe": "Nadie le debe nada a nadie",
@@ -213,7 +212,8 @@
     "editarTitulo": "Editar gasto",
     "guardarCambios": "Guardar cambios",
     "editadoOk": "Cambios guardados",
-    "telegramPaso1Listo": "Tu cuenta ya está conectada con @DividelaBot."
+    "telegramPaso1Listo": "Tu cuenta ya está conectada con @DividelaBot.",
+    "otrasFormas": "Otras formas de agregar el gasto"
   },
   "categorias": {
     "comida": "Comida fuera",
@@ -234,7 +234,7 @@
     "alojamiento": "Alojamiento"
   },
   "saldar": {
-    "titulo": "Ya pagué",
+    "titulo": "Registrar pago",
     "leDebes": "Le debes a {{nombre}}",
     "texto": "Paga por fuera de la app (UPI, transferencia o efectivo) y luego márcalo aquí. Dividela no mueve dinero ni pide datos bancarios.",
     "monto": "Monto que pagaste",
@@ -246,11 +246,13 @@
     "tapar": "Antes, tapa los números de cuenta.",
     "camara": "Cámara",
     "galeria": "Galería",
-    "soloGrupo": "Solo lo ve el grupo. Puedes borrarlo.",
+    "soloGrupo": "En la demo, los perfiles de prueba del grupo pueden ver el comprobante en este dispositivo.",
     "faltaComprobante": "Falta el comprobante. Es obligatorio cuando pagas por transferencia o app.",
-    "confirmar": "Marcar como pagado",
+    "confirmar": "Enviar para confirmar",
     "enviado": "Listo. {{nombre}} tiene que confirmar que le llegó.",
-    "montoMayor": "Le debes {{monto}}. No puedes marcar más que eso."
+    "montoMayor": "Le debes {{monto}}. No puedes marcar más que eso.",
+    "confirmarSinReceptor": "Registrar pago",
+    "registrado": "Pago registrado"
   },
   "pago": {
     "porConfirmar": "Por confirmar",
@@ -279,7 +281,8 @@
     "tePago": "{{nombre}} te pagó",
     "mePagaronDebe": "{{nombre}} te debe {{monto}}. Si te pagó solo una parte, cambia el monto.",
     "mePagaronMonto": "Monto que te pagó",
-    "mePagaronMayor": "{{nombre}} te debe {{monto}}. No puedes marcar más que eso."
+    "mePagaronMayor": "{{nombre}} te debe {{monto}}. No puedes marcar más que eso.",
+    "comprobanteRetirado": "El comprobante se retiró al eliminarse la cuenta. Confirma solo si recibiste el dinero."
   },
   "recordar": {
     "titulo": "Recordar el pago",
@@ -363,14 +366,8 @@
   },
   "paywall": {
     "titulo": "Dividela Premium",
-    "texto": "Registra gastos más rápido y mira el resumen del mes sin anuncios. Lo que ya es gratis sigue gratis: agregar gastos en la app no tiene límite.",
-    "b1": "Registrar gastos por Telegram",
-    "b2": "Llenar un gasto con la foto del recibo",
-    "nota": "Prototipo: la compra se conecta con RevenueCat en la app real.",
-    "probar": "Probar Premium (demo)",
-    "ahoraNo": "Ahora no",
-    "privacidad": "El texto y las fotos se envían a un servicio de IA externo para leerlos.",
-    "b3": "Ver el resumen del mes sin anuncios"
+    "probar": "Activar Premium de prueba",
+    "ahoraNo": "Ahora no"
   },
   "idiomas": {
     "es": "Español",
@@ -436,45 +433,39 @@
     "nadaPorUnificar": "No hay gastos nuevos para unificar.",
     "simulado": "Prototipo: los cambios son simulados, no reales.",
     "detalleNotaTu": "+ suma a lo que le debes a {{para}}; − lo resta.",
-    "detalleNotaATi": "+ suma a lo que {{de}} te debe; − lo resta."
+    "detalleNotaATi": "+ suma a lo que {{de}} te debe; − lo resta.",
+    "tasaFecha": "Cambio del {{fecha}}",
+    "refFecha": "Referencia de cambio del {{fecha}}"
   },
   "premium": {
     "titulo": "Dividela Premium",
-    "obtener": "Obtener Premium",
+    "obtener": "Ver Premium de prueba",
     "corto": {
       "resumen": "Resumen del mes sin anuncios",
       "telegram": "Gastos por Telegram",
       "foto": "Gastos con la foto del recibo"
     },
-    "activoTexto": "Ya tienes Premium. Puedes cancelarlo en Google Play › Pagos y suscripciones.",
-    "intro": "Registra gastos más rápido y mira el resumen del mes sin anuncios.",
+    "activoTexto": "Premium de prueba está activo. Puedes desactivarlo en Suscripción.",
     "queIncluye": "Qué incluye",
     "largo": {
       "resumen": {
         "titulo": "Resumen del mes sin anuncios",
-        "texto": "En qué se fue el dinero del grupo, por categoría y por persona. Se abre directo, sin ver el video."
+        "texto": "Consulta el resumen por categoría y persona sin reproducir el video de prueba."
       },
       "telegram": {
         "titulo": "Registrar gastos por Telegram",
-        "texto": "Escríbele al bot y el gasto aparece en el grupo, sin abrir la app."
+        "texto": "Prueba cómo se conecta Telegram. Los gastos del bot se simulan."
       },
       "foto": {
         "titulo": "Llenar un gasto con la foto del recibo",
-        "texto": "La app lee el monto, el comercio y la fecha; tú revisas y guardas."
+        "texto": "Prueba el llenado con los datos de un recibo de ejemplo. La foto no se envía a un servicio de lectura."
       }
     },
     "gratis": "Lo que ya es gratis sigue gratis: agregar gastos en la app no tiene límite.",
-    "cobro": "Cobro",
-    "precio": "Precio",
-    "precioPorDefinir": "Por definir",
-    "cobro1": "Se cobra a tu cuenta de Google Play, con el medio de pago que tengas ahí.",
-    "cobro2": "Es una suscripción: se renueva sola hasta que la canceles.",
-    "cobro3": "Cancélala cuando quieras en Google Play › Pagos y suscripciones.",
-    "irAPagar": "Ir a pagar",
-    "simularCompra": "Simular compra",
-    "simulacionTitulo": "Aquí se abre el pago de Google Play",
-    "simulacionTexto": "En la app real, Google Play muestra el precio, tu medio de pago y el botón para suscribirte. Dividela no ve ni guarda los datos de tu tarjeta.",
-    "ok": "Listo, ya tienes Premium."
+    "ok": "Premium de prueba activado",
+    "demoEtiqueta": "Premium en el prototipo",
+    "sinCobro": "Prueba sin cobros",
+    "demoCondiciones": "Puedes desactivar la prueba cuando quieras. No hay cobros ni renovación automática."
   },
   "filtros": {
     "fecha": "Fecha",
@@ -783,17 +774,19 @@
     "boton": "Eliminar cuenta",
     "titulo": "Eliminar cuenta",
     "pregunta": "¿Eliminar tu cuenta?",
-    "punto1": "Se borran tu nombre, tu correo, tu celular y tus ajustes.",
+    "punto1": "Se borran tu perfil, tus credenciales, tus ajustes y tus borradores. Los comprobantes que adjuntaste se retiran del historial.",
     "punto2_one": "Sales de tu grupo. Tus gastos, pagos y saldos se quedan como «Cuenta eliminada», para cobrarlos o pagarlos después.",
     "punto2_other": "Sales de tus {{count}} grupos. Tus gastos, pagos y saldos se quedan como «Cuenta eliminada», para cobrarlos o pagarlos después.",
-    "premium": "Premium no se cancela solo: cancélalo en Google Play, en Suscripciones.",
+    "premium": "La prueba de Premium se desactiva con esta cuenta. Si tienes una suscripción real, se gestiona por separado en Google Play.",
     "irreversible": "No se puede deshacer.",
     "entiendo": "Entiendo que no se puede deshacer",
     "confirmar": "Eliminar mi cuenta",
-    "ok": "Tu cuenta se eliminó",
-    "soloTu": "Si eres la única persona de un grupo, ese grupo se borra.",
+    "ok": "Tu cuenta de prueba se eliminó",
+    "soloTu": "Los grupos donde eres la única persona se borran con sus movimientos.",
     "saldosTitulo": "Tienes saldos pendientes",
-    "saldosTexto": "Se quedan en cada grupo. Envíate los gastos y saldos antes de eliminar la cuenta: después ya no podrás entrar a verlos."
+    "saldosTexto": "Se quedan en cada grupo. Envíate los gastos y saldos antes de eliminar la cuenta: después ya no podrás entrar a verlos.",
+    "alcance": "Vas a eliminar la cuenta de prueba «{{nombre}}» de este dispositivo.",
+    "pendientesNota": "Al salir, los pagos que esperan tu confirmación se marcan como recibidos. Puedes revisarlos antes de eliminar tu cuenta."
   },
   "exportar": {
     "titulo": "Enviar gastos y saldos",
@@ -853,21 +846,16 @@
   "suscripcion": {
     "titulo": "Suscripción",
     "gestionar": "Gestionar suscripción",
-    "premium": "Premium",
+    "premium": "Premium de prueba",
     "gratis": "Gratis",
-    "plan": "Plan",
-    "renovacion": "Próximo cobro",
-    "tienda": "Se paga con",
-    "cambiarTitulo": "Cambiar de plan o cancelar",
-    "cambiarTexto": "El cobro lo maneja Google Play: ahí puedes cambiar de plan o cancelar. Si cancelas, sigues con Premium hasta que termine el periodo que ya pagaste.",
-    "abrirGooglePlay": "Abrir Google Play",
+    "abrirGooglePlay": "Gestionar suscripciones en Google Play",
     "gratisTitulo": "Tienes el plan gratis",
     "gratisTexto": "Puedes agregar gastos, saldar y ver tus saldos sin pagar nada.",
-    "restaurarTitulo": "¿Ya pagaste Premium?",
-    "restaurarTexto": "Si lo compraste con esta cuenta de Google Play, por ejemplo en otro teléfono o antes de reinstalar la app, recupéralo aquí.",
-    "restaurar": "Restaurar compra",
-    "restaurada": "Recuperamos tu Premium",
-    "sinCompras": "No encontramos una compra de Premium con esta cuenta de Google Play"
+    "demoActiva": "Premium de prueba activo",
+    "desactivarDemo": "Desactivar Premium de prueba",
+    "demoDesactivada": "Premium de prueba desactivado",
+    "gestionRealTitulo": "Suscripciones de Google Play",
+    "gestionRealTexto": "Si tienes una suscripción real, puedes gestionarla o cancelarla desde tu cuenta de Google Play. Esta prueba no crea una suscripción."
   },
   "telegram": {
     "fila": "Telegram",
@@ -953,5 +941,62 @@
       "corazon": "Corazón",
       "planta": "Planta"
     }
+  },
+  "privacidad": {
+    "titulo": "Política de privacidad",
+    "encabezado": "Privacidad en Dividela",
+    "seccionCuenta": "Privacidad y datos",
+    "alcance": "Esta política describe el prototipo de Dividela que pruebas en este sitio.",
+    "soloDatosPrueba": "Usa datos de prueba y una contraseña que no uses en otros servicios. Esta demo guarda tus datos en este dispositivo.",
+    "recuperacionDemo": "La demo no envía correos de recuperación. Puedes entrar con la cuenta de prueba que aparece abajo.",
+    "gestionarDatos": "Ver cómo eliminar una cuenta de prueba",
+    "datos": {
+      "titulo": "Qué datos se guardan",
+      "texto": "Si creas una cuenta de prueba, el prototipo guarda el nombre, correo, celular y contraseña de prueba, así como el perfil, los ajustes, los grupos, los gastos, los borradores y los pagos registrados. Si adjuntas un comprobante, queda asociado al pago en este dispositivo."
+    },
+    "uso": {
+      "titulo": "Para qué se usan",
+      "texto": "Sirven para iniciar sesión en la demo, calcular repartos y saldos y mostrar el historial de cada grupo. Los perfiles de prueba del grupo pueden ver sus movimientos y comprobantes. Dividela registra pagos hechos por fuera y no solicita datos bancarios."
+    },
+    "externos": {
+      "titulo": "Servicios externos",
+      "texto": "GitHub Pages aloja este sitio. Los anuncios, el cobro de Premium y la lectura de recibos son simulados. La demo no envía las fotos a un servicio de IA. Cuando eliges compartir o abrir otro servicio, por ejemplo WhatsApp, Telegram o tu correo, ese servicio puede recibir lo que decidas enviar."
+    },
+    "conservacion": {
+      "titulo": "Conservación y eliminación",
+      "texto": "Los datos de la demo se guardan en el navegador o dispositivo en el que los creaste. Puedes eliminar tu cuenta de prueba desde Cuenta, o borrar todos los datos locales de la demo al limpiar el almacenamiento de este sitio. Las copias que hayas exportado se gestionan desde donde las guardaste."
+    }
+  },
+  "borradoWeb": {
+    "titulo": "Eliminación de cuenta",
+    "encabezado": "Elimina tu cuenta de prueba",
+    "alcance": "Abre esta página en el mismo navegador y dispositivo donde usaste el prototipo. Allí se guardan los datos de la demo.",
+    "seElimina": "Qué se elimina",
+    "seEliminaTexto": "Se eliminan el perfil, las credenciales, los ajustes y los borradores de la cuenta. Los comprobantes que adjuntaste se retiran del historial y se cierra tu sesión.",
+    "seConserva": "Qué se conserva",
+    "seConservaTexto": "Los grupos compartidos conservan los movimientos necesarios para cuadrar sus saldos. El perfil se muestra como «Cuenta eliminada». Si eras la única persona del grupo, se borra el grupo y sus movimientos.",
+    "como": "Cómo eliminar la cuenta",
+    "comoTexto": "Inicia sesión con tu cuenta de prueba. Revisa qué datos se borran, exporta tus gastos si los necesitas y confirma la eliminación.",
+    "entrar": "Iniciar sesión para eliminar la cuenta",
+    "revisar": "Revisar y eliminar mi cuenta",
+    "identificar": "Entra con la cuenta de prueba que quieres eliminar."
+  },
+  "ayudaPrototipo": {
+    "titulo": "Ayuda del prototipo",
+    "pagos": {
+      "titulo": "¿Dónde hago un pago?",
+      "texto": "Paga por fuera de Dividela. Luego entra al grupo, toca Registrar pago y elige cómo pagaste. Quien recibe el dinero puede confirmar que le llegó."
+    },
+    "borrador": {
+      "titulo": "¿Dónde quedó mi borrador?",
+      "texto": "Vuelve a abrir Agregar gasto desde el mismo grupo, con la misma cuenta y en el mismo dispositivo. Puedes retomar el borrador o descartarlo."
+    },
+    "cambio": {
+      "titulo": "¿Cómo se convierte un saldo?",
+      "texto": "En un viaje, el total aproximado usa un cambio de referencia. Al unificar, el detalle indica qué tasa y fecha se usaron para cada gasto."
+    },
+    "contacto": "Reportar un problema",
+    "avisoPublico": "El tablero de GitHub es público. Evita adjuntar comprobantes o incluir datos personales.",
+    "abrir": "Abrir el tablero en GitHub"
   }
 }

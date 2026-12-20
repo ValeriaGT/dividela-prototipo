@@ -6,7 +6,7 @@
 //   quién agregó o editó cada gasto: principio 5, «Confianza visible»).
 // - Había «Eliminar cuenta» y «Desvincular pareja» en Ajustes. Google Play exige poder borrar la cuenta desde la app.
 
-import { saldosNetos } from './balances';
+import { saldosNetos, deudasSimplificadas, deudasDisponibles, saldoDeDeudas } from './balances';
 import { esMultimoneda, saldoPorMoneda } from './cambio';
 
 /** Miembros actuales + quienes salieron o borraron su cuenta (sus gastos siguen en el historial). */
@@ -35,8 +35,11 @@ export const nombreMiembro = (grupo, id, t) => nombreDeLista(todosLosMiembros(gr
 export function pendientesDe(usuarioId, { grupo, gastos, pagos, unificaciones = [] }) {
   const multi = esMultimoneda(grupo, gastos, unificaciones);
   const porConfirmar = pagos.filter((p) => p.estado === 'por_confirmar' && (p.de === usuarioId || p.para === usuarioId)).length;
-  const neto = multi ? 0 : (saldosNetos(todosLosMiembros(grupo), gastos, pagos)[usuarioId] ?? 0);
-  const porMoneda = multi ? saldoPorMoneda(usuarioId, { grupo, gastos, pagos, unificaciones }) : {};
+  const neto = multi ? 0 : saldoDeDeudas(
+    deudasDisponibles(deudasSimplificadas(saldosNetos(todosLosMiembros(grupo), gastos, pagos)), pagos, grupo.moneda),
+    usuarioId,
+  );
+  const porMoneda = multi ? saldoPorMoneda(usuarioId, { grupo, gastos, pagos, unificaciones }, { soloDisponible: true }) : {};
   const libre = neto === 0 && porConfirmar === 0 && Object.keys(porMoneda).length === 0;
   return { libre, neto, porMoneda, porConfirmar, multi };
 }

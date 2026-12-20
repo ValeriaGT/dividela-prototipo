@@ -32,7 +32,8 @@ La implementación real debe exponer las mismas funciones, con los mismos parám
 | Gastos recurrentes | Solo se marca `recurrente: true`. | Generar el gasto cada mes (tarea programada). |
 | Recordatorios | `enviarRecordatorioCobro` solo registra el envío. WhatsApp y SMS se abren desde el teléfono con el texto listo. | Canal `app`: notificación push. |
 | Foto del recibo (Premium) | `leerRecibo` devuelve datos de ejemplo. | OCR. El texto y la foto van a un servicio de IA externo; la pantalla Premium ya lo avisa. |
-| Premium | En Cuenta, la tarjeta «Dividela Premium» abre una hoja con el detalle y el cobro. «Ir a pagar» muestra un paso simulado y `demo.alternarPremium` lo activa sin pagar. | Compras con RevenueCat: el precio y la moneda salen de Google Play (no se escriben en la app). «Ir a pagar» llama a `purchasePackage`, que abre la hoja de pago de Google Play; Dividela no recibe datos de tarjeta. En iOS sería App Store. |
+| Premium | «Activar Premium de prueba» cambia el estado local mediante `demo.fijarPremium`. Se desactiva desde Suscripción. | Traer la oferta real de Google Play mediante RevenueCat: precio localizado, período y renovación visibles antes de comprar. Conectar compra y restauración, y enlazar directamente la suscripción de Dividela con su SKU y paquete. En iOS se usa App Store. |
+| Privacidad y eliminación de cuenta | Páginas públicas del prototipo en `/privacidad/` y `/eliminacion-de-cuenta/`. El borrado afecta la cuenta de prueba guardada en ese navegador o dispositivo. | Publicar una política de producción con el responsable y canal de contacto confirmados. Implementar y verificar el borrado real en Auth, bases de datos, archivos y proveedores externos, y conectar la URL pública de solicitud al backend antes de declararla en Play Console. Documentar el motivo y plazo de cualquier retención de datos. |
 | Resumen del mes | Premium lo abre directo; el resto elige entre el video recompensado (5 s simulados) o hacerse Premium. `obtenerResumenMes` no valida nada. | Entregar el resumen solo si la persona es Premium o terminó el video (verificación del anuncio en el servidor). Integrar la red de anuncios recompensados. |
 | Enlaces de invitación | Usa `https://dividela.app/unirse/CODIGO` (**dominio supuesto**). | Dominio real y deep links (`scheme: dividela` en `app.json`). |
 | Sin conexión | No se simula guardar sin internet. | Cola local o persistencia de Firestore. |
@@ -50,7 +51,7 @@ Las funciones de `api.demo` (`listarPersonas`, `verComo`, `alternarPremium`, `re
 - El celular se pide al crear la cuenta pero no se verifica (sin OTP). Si hay que verificarlo, falta definir cuándo.
 - Contraseña mínima de 6 caracteres (el mínimo de Firebase Auth); la regla final la define el cliente.
 - Las traducciones al hindi necesitan revisión de una persona nativa.
-- Premium: precio y planes (mensual, anual, prueba gratis) no están en el brief; la hoja dice «Por definir». También es un supuesto que sea una suscripción que se renueva sola.
+- Premium: el precio, período y condiciones de renovación de la suscripción real se definen con el plan configurado en Play Console. La prueba del prototipo no cobra ni se renueva.
 - Flujo G (varias monedas):
   - Cualquier miembro puede unificar.
   - No se salda antes de unificar: en esos grupos, «Saldar» aparece solo después de «Unificar saldos».

@@ -43,6 +43,7 @@ export function SubirComprobante({ uri, onCambio, error }) {
           <Icono nombre="cloud-upload-outline" tam={32} color={error ? color.estadoError : color.accionPrimaria} />
           <Texto variante="baseEnfasis" style={{ textAlign: 'center' }}>{t('saldar.subir')}</Texto>
           <Texto variante="pequeno" color={color.textoSecundario} style={{ textAlign: 'center' }}>{t('saldar.tapar')}</Texto>
+          <Texto variante="leyenda" color={color.textoSecundario} style={{ textAlign: 'center' }}>{t('saldar.soloGrupo')}</Texto>
           <View style={{ flexDirection: 'row', gap: espacio[8], alignSelf: 'stretch' }}>
             <Boton texto={t('saldar.camara')} icono="camera-outline" estilo="secundario" onPress={() => elegir('camara')} style={{ flex: 1 }} />
             <Boton texto={t('saldar.galeria')} icono="image-outline" estilo="secundario" onPress={() => elegir('galeria')} style={{ flex: 1 }} />
@@ -106,7 +107,7 @@ export function TarjetaPago({ pago, usuarioId, nombre, acciones = {}, ocupado })
     botones = <Boton texto={t('pago.recordar')} estilo="contorno" icono="notifications-outline" onPress={acciones.recordar} cargando={ocupado} anchoCompleto />;
   } else if (pago.estado === 'por_confirmar' && soyReceptor) {
     titulo = t('pago.dicePago', { nombre: n(pago.de) });
-    texto = pago.metodo === 'transferencia' ? t('pago.porTransferencia') : t('pago.enEfectivo');
+    texto = t(pago.comprobanteRetirado ? 'pago.comprobanteRetirado' : pago.metodo === 'transferencia' ? 'pago.porTransferencia' : 'pago.enEfectivo');
     colMonto = color.balanceTeDeben;
     botones = (
       <>

@@ -35,11 +35,12 @@ async function cargar() {
   if (!db.avisos) db.avisos = { permisos: { u_bruno: { permiso: 'concedido' }, u_chetan: { permiso: 'concedido' } }, preferencias: {}, leidos: {}, leidosAntesDe: new Date(Date.now() - 2 * 86400000).toISOString() };
   return db;
 }
-async function guardar(notificar = true) {
+async function guardar(notificar = true, { exigirPersistencia = false } = {}) {
   // En orden: un borrador que se escribió antes de guardar un gasto no puede reaparecer después.
   const copia = JSON.stringify(db);
-  escritura = escritura.then(() => AsyncStorage.setItem(CLAVE, copia)).catch(() => { /* sin persistencia en este entorno */ });
-  await escritura;
+  const operacion = escritura.then(() => AsyncStorage.setItem(CLAVE, copia));
+  escritura = operacion.catch(() => { /* otras pantallas pueden seguir en memoria */ });
+  await (exigirPersistencia ? operacion : escritura);
   if (notificar) oyentes.forEach((fn) => fn());
 }
 
@@ -51,8 +52,21 @@ function quitarBorrador(usuarioId, grupoId, gastoId) {
   return true;
 }
 function yo() {
-  if (!db.sesion) throw new ErrorApi(CODIGOS_ERROR.NO_AUTORIZADO);
-  return db.usuarios[db.sesion];
+  const usuario = db.usuarios[db.sesion];
+  if (!usuario || usuario.eliminado) throw new ErrorApi(CODIGOS_ERROR.NO_AUTORIZADO);
+  return usuario;
+}
+async function entrarEnDemo(usuarioId) {
+  const usuario = db.usuarios[usuarioId];
+  if (!usuario || usuario.eliminado) throw new ErrorApi(CODIGOS_ERROR.CREDENCIALES_INVALIDAS);
+  db.sesion = usuario.id;
+  await guardar();
+  return { ...usuario };
+}
+function quitarCodigosTelegram(usuarioId) {
+  for (const [codigo, datos] of Object.entries(db.codigosTelegram ?? {})) {
+    if (datos.uid === usuarioId) delete db.codigosTelegram[codigo];
+  }
 }
 function verGrupo(g) {
   registrarCategoriasPropias(g.categoriasPropias); // flujo P: para mostrar su nombre e ícono en cualquier pantalla
@@ -84,10 +98,17 @@ function pendientesEnGrupo(g, usuarioId) {
 function sacarDelGrupo(g, usuarioId) {
   db.pagos.filter((p) => p.grupoId === g.id && p.para === usuarioId && p.estado === 'por_confirmar')
     .forEach((p) => Object.assign(p, { estado: 'confirmado', resueltoEn: ahora(), sinConfirmar: true }));
-  delete db.borradoresGasto?.[usuarioId]?.[g.id];
+  const borradoresPersona = db.borradoresGasto?.[usuarioId];
+  if (borradoresPersona) delete borradoresPersona[g.id];
   g.miembrosIds = g.miembrosIds.filter((x) => x !== usuarioId);
   g.exMiembrosIds = [...new Set([...(g.exMiembrosIds ?? []), usuarioId])];
-  if (g.miembrosIds.length === 0) delete db.grupos[g.id];
+  if (g.miembrosIds.length === 0) {
+    delete db.grupos[g.id];
+    for (const coleccion of ['gastos', 'pagos', 'recordatoriosCobro', 'unificaciones']) {
+      db[coleccion] = (db[coleccion] ?? []).filter((dato) => dato.grupoId !== g.id);
+    }
+    for (const borradores of Object.values(db.borradoresGasto ?? {})) delete borradores[g.id];
+  }
 }
 function gastoEditable(gastoId) {
   const x = db.gastos.find((y) => y.id === gastoId);
@@ -115,7 +136,7 @@ export const apiSimulada = {
   // ---------- Sesión
   async obtenerSesion() {
     await cargar();
-    if (db.sesion && db.usuarios[db.sesion]?.eliminado) db.sesion = null;
+    if (db.sesion && (!db.usuarios[db.sesion] || db.usuarios[db.sesion].eliminado)) db.sesion = null;
     return db.sesion ? { moneda: 'INR', ...db.usuarios[db.sesion] } : null;
   },
   async crearCuenta({ nombre, correo, celular, contrasena, idioma }) {
@@ -130,8 +151,7 @@ export const apiSimulada = {
     await cargar(); await esperar();
     const c = db.credenciales[normalizarCorreo(correo)];
     if (!c || c.contrasena !== contrasena) throw new ErrorApi(CODIGOS_ERROR.CREDENCIALES_INVALIDAS);
-    db.sesion = c.uid; await guardar();
-    return { ...db.usuarios[c.uid] };
+    return entrarEnDemo(c.uid);
   },
   /** No revela si el correo tiene cuenta. En la app real: sendPasswordResetEmail de Firebase. */
   async recuperarContrasena() {
@@ -139,13 +159,11 @@ export const apiSimulada = {
   },
   async entrarConApple() {
     await cargar(); await esperar();
-    db.sesion = 'u_ana'; await guardar();
-    return { ...db.usuarios.u_ana };
+    return entrarEnDemo('u_ana');
   },
   async entrarConGoogle() {
     await cargar(); await esperar();
-    db.sesion = 'u_ana'; await guardar();
-    return { ...db.usuarios.u_ana };
+    return entrarEnDemo('u_ana');
   },
   async cerrarSesion() {
     await cargar(); db.sesion = null; await guardar();
@@ -187,26 +205,6 @@ export const apiSimulada = {
     if (c.contrasena !== actual) throw new ErrorApi(CODIGOS_ERROR.CREDENCIALES_INVALIDAS);
     if (String(nueva ?? '').length < 6) throw new ErrorApi(CODIGOS_ERROR.DATOS_INVALIDOS);
     c.contrasena = nueva; await guardar();
-  },
-
-  // ---------- Flujo M · Suscripción (en la app real: RevenueCat + Google Play Billing)
-  async obtenerSuscripcion() {
-    await cargar(); await esperar(150); const u = yo();
-    // El brief no da precio ni planes: el plan y la fecha de renovación quedan «Por definir» en la pantalla.
-    return { activa: !!u.premium, tienda: 'google_play', plan: null, renuevaEl: null, compraRegistrada: !!u.compraGooglePlay };
-  },
-  /** Simula la hoja de pago de Google Play. */
-  async comprarPremium() {
-    await cargar(); await esperar(); const u = yo();
-    u.premium = true; u.compraGooglePlay = true; await guardar();
-    return { ...u };
-  },
-  /** «Restaurar compra»: busca una compra hecha con la cuenta de Google Play del teléfono (p. ej. al reinstalar). */
-  async restaurarCompra() {
-    await cargar(); await esperar(600); const u = yo();
-    if (!u.compraGooglePlay) return { restaurada: false, usuario: { ...u } };
-    u.premium = true; await guardar();
-    return { restaurada: true, usuario: { ...u } };
   },
 
   // ---------- Flujo O · Vincular Telegram (como la app original: código de un solo uso, 10 minutos, solo Premium)
@@ -379,21 +377,38 @@ export const apiSimulada = {
       .map((g) => ({ grupoId: g.id, nombre: g.nombre, moneda: g.moneda, ...pendientesEnGrupo(g, u.id) }))
       .filter((p) => !p.libre);
   },
-  /**
-   * Borra los datos personales (nombre, correo, celular, ajustes) y saca a la persona de sus grupos.
-   * Los gastos y pagos quedan en el historial como «Cuenta eliminada», para que las cuentas de los demás sigan cuadrando.
-   * En la app real: Cloud Function + deleteUser de Firebase (puede pedir volver a iniciar sesión: auth/requires-recent-login).
-   * La suscripción de Google Play no se cancela sola.
-   */
-  async eliminarCuenta() {
-    await cargar(); await esperar(); const u = yo();
+  /** El historial compartido conserva una referencia mínima para que los saldos sigan cuadrando. */
+  async eliminarCuenta(usuarioId) {
+    await cargar(); await esperar();
+    const u = yo();
+    if (u.id !== usuarioId) throw new ErrorApi(CODIGOS_ERROR.NO_AUTORIZADO);
+    const anterior = JSON.stringify(db);
     const grupos = Object.values(db.grupos).filter((g) => g.miembrosIds.includes(u.id));
     grupos.forEach((g) => sacarDelGrupo(g, u.id));
-    if (u.correo) delete db.credenciales[u.correo];
-    Object.assign(u, { eliminado: true, eliminadoEn: ahora(), nombre: null, correo: null, celular: null, premium: false, telegram: null, tema: null });
-    delete db.borradoresGasto?.[u.id];
+    for (const [correo, credencial] of Object.entries(db.credenciales)) {
+      if (credencial.uid === u.id) delete db.credenciales[correo];
+    }
+    for (const pago of db.pagos) {
+      if (pago.de === u.id && (pago.comprobanteUri || pago.comprobanteDemo)) {
+        delete pago.comprobanteUri;
+        delete pago.comprobanteDemo;
+        pago.comprobanteRetirado = true;
+      }
+    }
+    for (const gasto of db.gastos) {
+      if (gasto.creadoPor === u.id) delete gasto.comprobanteUri;
+    }
+    quitarCodigosTelegram(u.id);
+    if (db.borradoresGasto) delete db.borradoresGasto[u.id];
     delete db.avisos.permisos[u.id]; delete db.avisos.preferencias[u.id]; delete db.avisos.leidos[u.id];
-    db.sesion = null; await guardar();
+    db.usuarios[u.id] = { id: u.id, eliminado: true };
+    db.sesion = null;
+    try {
+      await guardar(true, { exigirPersistencia: true });
+    } catch (error) {
+      db = JSON.parse(anterior);
+      throw error;
+    }
   },
   async leerRecibo(uri) {
     await cargar(); const u = yo();
@@ -585,11 +600,24 @@ export const apiSimulada = {
   // ---------- Solo para el prototipo (no forman parte del contrato)
   demo: {
     async listarPersonas() { await cargar(); return Object.values(db.usuarios).filter((u) => !u.eliminado).map((u) => ({ ...u })); },
-    async verComo(usuarioId) { await cargar(); db.sesion = usuarioId; await guardar(); return { ...db.usuarios[usuarioId] }; },
-    async alternarPremium() { await cargar(); const u = yo(); u.premium = !u.premium; await guardar(); return { ...u }; },
+    async verComo(usuarioId) { await cargar(); return entrarEnDemo(usuarioId); },
+    async fijarPremium(usuarioId, activo) {
+      await cargar();
+      const u = yo();
+      if (u.id !== usuarioId) throw new ErrorApi(CODIGOS_ERROR.NO_AUTORIZADO);
+      u.premium = activo;
+      delete u.compraGooglePlay; // bandera de versiones anteriores de la demo; nunca hubo una compra real
+      if (!activo) {
+        delete u.telegram;
+        quitarCodigosTelegram(u.id);
+      }
+      await guardar();
+      return { ...u };
+    },
     /** Flujo O: simula que la persona envió «/start CÓDIGO» al bot de Telegram. */
     async simularBotTelegram(codigo) {
       await cargar(); await esperar(); const u = yo();
+      if (!u.premium) throw new ErrorApi(CODIGOS_ERROR.REQUIERE_PREMIUM);
       const c = db.codigosTelegram?.[codigo];
       if (!c || c.uid !== u.id || Date.parse(c.expiraEn) < Date.now()) throw new ErrorApi(CODIGOS_ERROR.CODIGO_VENCIDO);
       delete db.codigosTelegram[codigo];

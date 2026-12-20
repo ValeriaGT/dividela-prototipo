@@ -6,7 +6,7 @@ import { router } from 'expo-router';
 import Constants from 'expo-constants';
 import { useTranslation } from 'react-i18next';
 import {
-  Pantalla, BarraSuperior, Texto, Boton, ControlSegmentado, TarjetaPremium, HojaPremium, Seccion, Avatar, ChipCategoria, SelectorMoneda,
+  Pantalla, BarraSuperior, Texto, Boton, ControlSegmentado, TarjetaPremium, Seccion, Avatar, ChipCategoria, SelectorMoneda,
   ListaMenu, FilaMenu, Ayuda, BotonIcono, useAviso, s,
 } from '../../componentes';
 import { api } from '../../servicios';
@@ -22,15 +22,7 @@ export default function Cuenta() {
   const { datos: personas } = useConsulta(() => api.demo.listarPersonas(), []);
   const { datos: ajustes } = useConsulta(() => api.obtenerAjustesCuenta(), [usuario?.id]);
   const [ocupado, setOcupado] = useState(false);
-  const [verPremium, setVerPremium] = useState(false);
-  const [pagando, setPagando] = useState(false);
   if (!usuario) return null;
-  // En la app real: RevenueCat purchasePackage → hoja de pago de Google Play. Aquí se simula activando Premium.
-  const pagar = async () => {
-    setPagando(true);
-    try { entrar(await api.comprarPremium()); setVerPremium(false); aviso(t('premium.ok')); }
-    catch { aviso(t('comun.errorGenerico'), { tipo: 'error' }); } finally { setPagando(false); }
-  };
   return (
     <Pantalla barra={<BarraSuperior titulo={t('cuenta.titulo')} principal />}>
       <View style={[s.tarjeta, { flexDirection: 'row', alignItems: 'center' }]}>
@@ -43,8 +35,7 @@ export default function Cuenta() {
         {/* Flujo L: editar el nombre (la app original lo permitía en Ajustes). */}
         <BotonIcono icono="create-outline" etiqueta={t('perfil.titulo')} colorIcono={color.textoEnlace} onPress={() => router.push('/perfil')} />
       </View>
-      <TarjetaPremium activo={!!usuario.premium} onObtener={() => setVerPremium(true)} onGestionar={() => router.push('/suscripcion')} />
-      <HojaPremium visible={verPremium} onCerrar={() => setVerPremium(false)} onPagar={pagar} pagando={pagando} />
+      <TarjetaPremium activo={!!usuario.premium} onObtener={() => router.push('/premium')} onGestionar={() => router.push('/suscripcion')} />
 
       <Seccion titulo={t('cuenta.ajustes')}>
         <ListaMenu>
@@ -60,6 +51,13 @@ export default function Cuenta() {
         </ListaMenu>
       </Seccion>
 
+      <Seccion titulo={t('privacidad.seccionCuenta')}>
+        <ListaMenu>
+          <FilaMenu icono="help-circle-outline" titulo={t('ayudaPrototipo.titulo')} onPress={() => router.push('/ayuda')} />
+          <FilaMenu icono="shield-checkmark-outline" titulo={t('privacidad.titulo')} onPress={() => router.push('/privacidad')} />
+          <FilaMenu icono="trash-outline" titulo={t('eliminar.boton')} onPress={() => router.push('/eliminar-cuenta')} />
+        </ListaMenu>
+      </Seccion>
       {/* Flujo L · Apariencia. Por defecto sigue al teléfono (brief, sección 7); se puede fijar en claro u oscuro. */}
       <Seccion titulo={t('apariencia.titulo')}>
         <ControlSegmentado etiqueta={t('apariencia.titulo')} valor={usuario.tema ?? 'sistema'}
@@ -76,8 +74,6 @@ export default function Cuenta() {
         <SelectorMoneda etiqueta={t('cuenta.moneda')} valor={usuario.moneda ?? 'INR'} onCambio={async (m) => entrar(await api.actualizarMoneda(m))} />
       </Seccion>
       <Boton texto={t('cuenta.salir')} estilo="contorno" anchoCompleto icono="log-out-outline" onPress={async () => { await api.cerrarSesion(); entrar(null); router.replace('/bienvenida'); }} />
-      {/* Flujo K: Google Play exige poder borrar la cuenta desde la app. Va al final, separado de «Cerrar sesión». */}
-      <Boton texto={t('eliminar.boton')} estilo="peligro" anchoCompleto icono="trash-outline" onPress={() => router.push('/eliminar-cuenta')} />
       {/* Versión de la app (de app.json). En la build nativa, expo-application da además el número de compilación. */}
       <Texto variante="leyenda" color={color.textoSecundario} style={{ textAlign: 'center' }}>{t('cuenta.version', { version: Constants.expoConfig?.version ?? '—' })}</Texto>
 
@@ -90,7 +86,7 @@ export default function Cuenta() {
               onPress={async () => entrar(await api.demo.verComo(p.id))} />
           ))}
         </View>
-        <Boton texto={t('cuenta.demoPremium')} estilo="secundario" onPress={async () => entrar(await api.demo.alternarPremium())} />
+        <Boton texto={t('cuenta.demoPremium')} estilo="secundario" onPress={async () => entrar(await api.demo.fijarPremium(usuario.id, !usuario.premium))} />
         <Boton texto={t('cuenta.demoPermiso')} estilo="secundario" icono="notifications-outline" onPress={async () => { await api.demo.reiniciarPermisoAvisos(); aviso(t('comun.listo')); }} />
         <Boton texto={t('cuenta.demoBloquear')} estilo="fantasma" icono="notifications-off-outline" onPress={async () => { await api.demo.bloquearAvisos(); aviso(t('comun.listo')); }} />
         <Boton texto={t('cuenta.reiniciar')} estilo="fantasma" cargando={ocupado}

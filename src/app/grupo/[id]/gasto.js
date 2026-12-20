@@ -9,7 +9,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { volver } from '../../../logica/navegacion';
 import { useTranslation } from 'react-i18next';
 import {
-  Pantalla, BarraSuperior, Texto, Boton, CampoTexto, CampoMonto, ChipCategoria, ListaOpciones, FilaMiembro, Casilla, Seccion, Cargando, EstadoError, FuncionPremium, Ayuda, HojaInferior, SelectorMoneda, AvisoPresupuesto, HojaCategoria, useAviso, iconoCategoria, nombreCategoria, categoriasDeGrupo,
+  Pantalla, BarraSuperior, Texto, Boton, CampoTexto, CampoMonto, ChipCategoria, ListaOpciones, FilaMiembro, Casilla, Seccion, Cargando, EstadoError, FuncionPremium, Ayuda, HojaInferior, SelectorMoneda, AvisoPresupuesto, HojaCategoria, useAviso, iconoCategoria, nombreCategoria, categoriasDeGrupo, s,
 } from '../../../componentes';
 import { api } from '../../../servicios';
 import { useMonto } from '../../../estado/moneda';
@@ -61,6 +61,7 @@ function FormularioGasto({ id, editar, usuario }) {
   const aviso = useAviso();
   const { pedirAvisos } = useAvisosTelefono();
   const [telegram, setTelegram] = useState(false);
+  const [extras, setExtras] = useState(false);
   const [nuevaCategoria, setNuevaCategoria] = useState(false);
   const { datos: ajustesCuenta } = useConsulta(() => api.obtenerAjustesCuenta(), [usuario?.id]);
   const telegramConectado = !!ajustesCuenta?.telegram;
@@ -210,16 +211,6 @@ function FormularioGasto({ id, editar, usuario }) {
         <SelectorMoneda etiqueta={t('viaje.moneda')} valor={moneda} onCambio={(m) => { cambiar({ monedaElegida: m }); setEligiendoMoneda(false); }} />
       </HojaInferior>
 
-      {!editar && (leyendo ? <Cargando filas={1} /> : (
-        <FuncionPremium icono="camera-outline" titulo={t('gasto.conFoto')} descripcion={t('cuenta.fotoDesc')} activo={usuario.premium} onPress={conFoto} />
-      ))}
-      {desdeFoto && <Ayuda texto={t('gasto.fotoLista')} />}
-      {/* Telegram (decisión del 11 dic.): visible para todos en Agregar gasto; se desbloquea con Premium.
-          [POR DEFINIR] Cómo elige el bot el grupo: hoy el bot es de la pareja y divide entre 2. Podría abrirse con t.me/DividelaBot?start=<grupo>. */}
-      {!editar && (
-        <FuncionPremium icono="paper-plane-outline" titulo={t('gasto.porTelegram')} descripcion={t('gasto.porTelegramDesc')} activo={usuario.premium}
-          onPress={() => (usuario.premium ? setTelegram(true) : router.push('/premium'))} />
-      )}
       <HojaInferior visible={telegram} onCerrar={() => setTelegram(false)} titulo={t('gasto.telegramTitulo')} rol="dialog"
         pie={<>
           {/* Flujo O: si la cuenta todavía no está conectada con el bot, primero se conecta (código de un solo uso). */}
@@ -294,14 +285,26 @@ function FormularioGasto({ id, editar, usuario }) {
         {errSuma && <Ayuda texto={errSuma} error />}
       </Seccion>
 
-      <Pressable onPress={() => cambiar({ recurrente: !recurrente })} accessibilityRole="checkbox" accessibilityState={{ checked: recurrente }}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: espacio[4] }}>
-        <Casilla marcada={recurrente} onCambio={(recurrente) => cambiar({ recurrente })} etiqueta={t('gasto.recurrente')} />
-        <View style={{ flex: 1 }}>
-          <Texto>{t('gasto.recurrente')}</Texto>
-          <Texto variante="leyenda" color={color.textoSecundario}>{t('gasto.recurrenteAyuda')}</Texto>
-        </View>
-      </Pressable>
+      <Casilla marcada={recurrente} onCambio={(recurrente) => cambiar({ recurrente })} etiqueta={t('gasto.recurrente')} mostrarEtiqueta />
+      <Texto variante="leyenda" color={color.textoSecundario}>{t('gasto.recurrenteAyuda')}</Texto>
+      {!editar && (
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: extras }} onPress={() => setExtras(!extras)}
+          style={({ focused }) => [{ minHeight: 48, justifyContent: 'center', paddingHorizontal: espacio[8] }, focused && s.foco]}>
+          <Texto variante="etiqueta" color={color.textoEnlace}>{t('gasto.otrasFormas')}</Texto>
+        </Pressable>
+      )}
+      {extras && <>
+        {!editar && (leyendo ? <Cargando filas={1} /> : (
+          <FuncionPremium icono="camera-outline" titulo={t('gasto.conFoto')} descripcion={t('premium.largo.foto.texto')} activo={usuario.premium} onPress={conFoto} />
+        ))}
+        {desdeFoto && <Ayuda texto={t('gasto.fotoLista')} />}
+        {/* Telegram (decisión del 11 dic.): visible para todos en Agregar gasto; se desbloquea con Premium.
+            [POR DEFINIR] Cómo elige el bot el grupo: hoy el bot es de la pareja y divide entre 2. Podría abrirse con t.me/DividelaBot?start=<grupo>. */}
+        {!editar && (
+          <FuncionPremium icono="paper-plane-outline" titulo={t('gasto.porTelegram')} descripcion={t('premium.largo.telegram.texto')} activo={usuario.premium}
+            onPress={() => (usuario.premium ? setTelegram(true) : router.push('/premium'))} />
+        )}
+      </>}
     </Pantalla>
   );
 }

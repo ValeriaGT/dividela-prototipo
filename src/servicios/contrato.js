@@ -222,7 +222,7 @@ export class ErrorApi extends Error {
  * Flujo K · Salir del grupo y eliminar la cuenta (se puede con saldos pendientes: las deudas se quedan en el grupo para cobrarlas después)
  *   salirDelGrupo(grupoId): Promise<void>                  // si era la última persona, el grupo se borra. Los pagos que esperaban su confirmación cuentan como hechos.
  *   listarPendientesCuenta(): Promise<{grupoId, nombre, moneda, neto, porMoneda, porConfirmar}[]>   // informativo
- *   eliminarCuenta(): Promise<void>                        // borra nombre, correo, celular y ajustes; en los grupos queda «Cuenta eliminada».
+ *   eliminarCuenta(usuarioId): Promise<void>                // verifica sesión, elimina datos de la cuenta y conserva la referencia en el historial compartido.
  *   registrarPago hacia alguien que ya salió: queda confirmado (no puede confirmarlo) con su comprobante.
  *   Gastos y saldos por correo o PDF: se arman en el cliente (src/logica/exportar.js). En la app real, el correo puede llevar el PDF adjunto.
  *     Google Play exige además un enlace web para pedir el borrado sin la app. Firebase puede pedir volver a iniciar sesión (auth/requires-recent-login).
@@ -235,9 +235,7 @@ export class ErrorApi extends Error {
  *
  * Premium · Flujo M (suscripción; RevenueCat + Google Play Billing en la app real)
  *   obtenerPremium(): Promise<{ activo: boolean }>
- *   obtenerSuscripcion(): Promise<{ activa, tienda, plan, renuevaEl, compraRegistrada }>   // plan y renuevaEl: por definir (el brief no da planes)
- *   comprarPremium(): Promise<Usuario>                     // hoja de pago de Google Play
- *   restaurarCompra(): Promise<{ restaurada: boolean, usuario }>   // RevenueCat restorePurchases
+ *   Las compras y la restauración reales se conectan a la tienda en producción; la demo solo guarda su estado local.
  *   Cambiar de plan y cancelar: en Google Play (play.google.com/store/account/subscriptions), no en la app.
  *
  * Flujo O · Conectar Telegram (como la app original; solo Premium)

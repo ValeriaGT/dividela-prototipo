@@ -39,6 +39,7 @@ function Saldar() {
   const deuda = Number(montoInicial ?? 0);
   // No se puede marcar más de lo que se debe: si la otra persona lo confirma, los saldos quedarían al revés.
   const pasaDeuda = deuda > 0 && monto > deuda;
+  const receptorEnGrupo = grupo?.miembros.some((m) => m.id === para);
   const faltaComprobante = intento && metodo === 'transferencia' && !comprobante;
 
   const marcar = async () => {
@@ -46,11 +47,11 @@ function Saldar() {
     if (monto <= 0 || pasaDeuda || (metodo === 'transferencia' && !comprobante)) return;
     setOcupado(true);
     try {
-      await api.registrarPago({ grupoId: id, para, monto, metodo, comprobanteUri: comprobante, moneda: monedaParam ? moneda : undefined });
-      aviso(t('saldar.enviado', { nombre }));
+      const pago = await api.registrarPago({ grupoId: id, para, monto, metodo, comprobanteUri: metodo === 'transferencia' ? comprobante : undefined, moneda: monedaParam ? moneda : undefined });
+      const pendiente = pago.estado === 'por_confirmar';
+      aviso(t(pendiente ? 'saldar.enviado' : 'saldar.registrado', { nombre }));
       volver(`/grupo/${id}`);
-      // Flujo I: el mejor momento para pedir los avisos es cuando la persona espera la confirmación.
-      setTimeout(() => pedirAvisos('pago', { nombre }), 1200);
+      if (pendiente) setTimeout(() => pedirAvisos('pago', { nombre }), 1200);
     } catch (e) {
       aviso(e.codigo === CODIGOS_ERROR.FALTA_COMPROBANTE ? t('saldar.faltaComprobante') : t('comun.errorGenerico'), { tipo: 'error' });
     } finally { setOcupado(false); }
@@ -58,7 +59,7 @@ function Saldar() {
 
   return (
     <Pantalla barra={<BarraSuperior titulo={t('saldar.titulo')} onVolver={() => volver(`/grupo/${id}`)} />}
-      pie={<Boton texto={t('saldar.confirmar')} onPress={marcar} cargando={ocupado} anchoCompleto />}>
+      pie={<Boton texto={t(receptorEnGrupo === false ? 'saldar.confirmarSinReceptor' : 'saldar.confirmar')} onPress={marcar} cargando={ocupado} deshabilitado={!grupo} anchoCompleto />}>
       <View style={[s.tarjeta, { flexDirection: 'row', alignItems: 'center' }]}>
         <Avatar nombre={nombre} />
         <View style={{ flex: 1 }}>

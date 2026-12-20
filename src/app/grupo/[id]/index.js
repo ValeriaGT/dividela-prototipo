@@ -11,7 +11,7 @@ import { api } from '../../../servicios';
 import { useMonto } from '../../../estado/moneda';
 import { useConsulta, useSesion } from '../../../estado/sesion';
 import { saldosNetos, deudasSimplificadas, deudasDisponibles, saldoDeDeudas, pagosPorConfirmarPorMoneda } from '../../../logica/balances';
-import { nombreMes, formatearMonto, etiquetaMoneda, leerMonto, montoATexto } from '../../../logica/formato';
+import { nombreMes, formatearFecha, formatearMonto, etiquetaMoneda, leerMonto, montoATexto } from '../../../logica/formato';
 import { esMultimoneda, gastosPorUnificar, balancePorMoneda, totalAproximado, deudasUnificadasRestantes } from '../../../logica/cambio';
 import { progresoPresupuesto } from '../../../logica/presupuesto';
 import { nombreMiembro, todosLosMiembros } from '../../../logica/miembros';
@@ -84,13 +84,13 @@ export default function Grupo() {
       {/* «Agregar gasto» fijo abajo: barra blanca con el botón azul de lado a lado (no flota sobre la lista). */}
       <Pantalla barra={barra} pie={<Boton texto={t('nav.agregarGasto')} icono="add" anchoCompleto onPress={() => router.push(`/grupo/${id}/gasto`)} />}>
         {!multi && (
-          <TarjetaBalance neto={saldoDeDeudas(misDeudas, uid)} porConfirmar={porConfirmarMio}
-            accion={gastos.length > 0 && <Boton texto={t('balance.verHistorial')} estilo="contorno" icono="list-outline" anchoCompleto onPress={() => router.push(`/grupo/${id}/gastos`)} />} />
+          <TarjetaBalance neto={saldoDeDeudas(misDeudas, uid)} porConfirmar={porConfirmarMio} />
         )}
         {multi && porUnificar.length > 0 && (
           <TarjetaBalanceMonedas titulo={unificaciones.length ? t('viaje.porUnificarNuevos', { count: porUnificar.length }) : t('viaje.porUnificar')}
             porMoneda={miPorMoneda} monedaPersona={miMoneda} aprox={totalAproximado(miPorMoneda, miMoneda, cambioHoy)}
             texto={t('viaje.porUnificarTexto', { moneda: etiquetaMoneda(miMoneda, i18n.language) })}
+            notaCambio={cambioHoy?.fecha ? t('viaje.refFecha', { fecha: formatearFecha(cambioHoy.fecha, i18n.language, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) }) : undefined}
             accion={<Boton texto={t('viaje.unificar')} icono="git-merge-outline" anchoCompleto onPress={() => router.push(`/grupo/${id}/unificar`)} />} />
         )}
 
@@ -146,7 +146,7 @@ export default function Grupo() {
           );
         })()}
 
-        {/* Solo los últimos gastos; si hay más, «Ver historial» (el mismo botón de la tarjeta de balance) abre la lista completa con filtros. */}
+        {/* La lista completa con filtros se abre desde la sección de gastos. */}
         <Seccion titulo={t('grupo.gastos')}>
           {gastos.length === 0 && grupo.miembros.length < 2 ? (
             // Solo estás tú: primero hay que invitar a alguien; dividir un gasto entre 1 no tiene sentido.
@@ -161,10 +161,8 @@ export default function Grupo() {
                 {gastos.slice(0, GASTOS_VISIBLES).map((g) => <FilaGasto key={g.id} gasto={g} miembros={todosLosMiembros(grupo)} usuarioId={uid}
                   onPress={() => router.push({ pathname: `/grupo/${id}/detalle`, params: { gasto: g.id } })} />)}
               </View>
-              {gastos.length > GASTOS_VISIBLES && (
-                <Boton texto={t('balance.verHistorial')} estilo="contorno" icono="list-outline" anchoCompleto
-                  onPress={() => router.push(`/grupo/${id}/gastos`)} />
-              )}
+              <Boton texto={t('gastos.verTodos', { count: gastos.length })} estilo="contorno" icono="list-outline" anchoCompleto
+                onPress={() => router.push(`/grupo/${id}/gastos`)} />
             </>
           )}
         </Seccion>

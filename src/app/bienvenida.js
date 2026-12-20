@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Pantalla, Texto, Boton, SelectorIdioma } from '../componentes';
 import { Logo } from '../marca';
 import { Ilustracion } from '../ilustraciones';
+import { EnlacePrivacidad } from '../componentes/privacidad';
 import { useSesion } from '../estado/sesion';
 import { IDIOMAS } from '../i18n';
 import { color, espacio } from '../tema';
@@ -38,6 +39,7 @@ export default function Bienvenida() {
           <Texto variante="etiqueta" color={color.textoEnlace}>{t('bienvenida.iniciar')}</Texto>
         </Pressable>
       </View>
+      <EnlacePrivacidad />
     </Pantalla>
   );
 }

@@ -107,14 +107,16 @@ export function Ayuda({ texto, error }) {
 }
 
 // ---------- Casilla: 20 px dentro de un área táctil de 48 dp.
-export function Casilla({ marcada, deshabilitada, onCambio, etiqueta }) {
+export function Casilla({ marcada, deshabilitada, onCambio, etiqueta, mostrarEtiqueta }) {
   return (
     <Pressable onPress={() => onCambio?.(!marcada)} disabled={deshabilitada} accessibilityRole="checkbox"
-      accessibilityState={{ checked: !!marcada, disabled: !!deshabilitada }} accessibilityLabel={etiqueta} style={s.tactil}>
+      accessibilityState={{ checked: !!marcada, disabled: !!deshabilitada }} accessibilityLabel={etiqueta}
+      style={({ focused }) => [mostrarEtiqueta ? [s.fila4, { minHeight: areaTactil, gap: espacio[12], paddingHorizontal: espacio[8] }] : s.tactil, focused && s.foco]}>
       <View style={[s.casilla, marcada ? { backgroundColor: color.accionPrimaria, borderColor: color.accionPrimaria }
         : { backgroundColor: deshabilitada ? color.fondoSutil : color.fondoSuperficie, borderColor: deshabilitada ? color.bordeSutil : color.bordeControl }]}>
         {marcada && <Icono nombre="checkmark" tam={16} color={color.textoSobreColor} />}
       </View>
+      {mostrarEtiqueta && <Texto style={{ flex: 1 }}>{etiqueta}</Texto>}
     </Pressable>
   );
 }

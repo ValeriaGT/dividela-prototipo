@@ -344,38 +344,33 @@ export function SelectorIdioma({ valor, opciones, onCambio, titulo }) {
   );
 }
 
-// ---------- Botón con el degradado azul de marca (solo para la acción Premium).
-// El cian (#09D4DF) queda en el borde derecho, lejos del texto: con locations el centro cae entre azul oscuro y #2877FF,
-// donde el texto blanco sí tiene buen contraste.
+// ---------- Acciones de Premium: texto azul oscuro sobre el degradado naranja de marca.
 export function BotonDegradado({ texto, icono, onPress, cargando }) {
   return (
     <Pressable onPress={onPress} disabled={cargando} accessibilityRole="button" accessibilityLabel={texto} accessibilityState={{ busy: !!cargando }}
-      style={({ pressed, focused }) => [{ alignSelf: 'stretch', borderRadius: radio.completo, overflow: 'hidden', opacity: pressed ? 0.88 : 1 }, focused && s.foco]}>
-      <LinearGradient colors={degradado.azul} locations={[0, 0.75, 1]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }}
+      style={({ pressed, focused }) => [{ alignSelf: 'stretch', borderRadius: radio.completo, overflow: 'hidden', opacity: pressed ? 0.96 : 1 }, focused && s.foco]}>
+      <LinearGradient colors={degradado.naranja} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }}
         style={[s.boton, { alignSelf: 'stretch' }]}>
-        {cargando ? <ActivityIndicator color={color.textoSobreColor} /> : icono ? <Icono nombre={icono} tam={20} color={color.textoSobreColor} /> : null}
-        <Texto variante="boton" color={color.textoSobreColor} style={{ textAlign: "center" }}>{texto}</Texto>
+        {cargando ? <ActivityIndicator color={color.textoSobreNaranja} /> : icono ? <Icono nombre={icono} tam={20} color={color.textoSobreNaranja} /> : null}
+        <Texto variante="boton" color={color.textoSobreNaranja} style={{ textAlign: "center" }}>{texto}</Texto>
       </LinearGradient>
     </Pressable>
   );
 }
 
-// ---------- Chip Premium: relleno con el degradado azul de Premium (el mismo de «Obtener Premium»), texto blanco.
-// Texto Texto/Principal: el blanco no llega a 4.5:1 sobre el naranja; el azul oscuro sí, en todo el degradado.
+// ---------- Chip Premium: texto azul oscuro sobre el degradado naranja de marca.
 export function ChipPremium({ icono = 'star', texto }) {
   const { t } = useTranslation();
   return (
-    // Paradas [0, 0.75, 1] como BotonDegradado: el cian solo en el borde derecho, para que el texto blanco mantenga contraste.
-    <LinearGradient colors={degradado.azul} locations={[0, 0.75, 1]} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }}
+    <LinearGradient colors={degradado.naranja} start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }}
       style={{ flexDirection: 'row', alignItems: 'center', gap: espacio[4], alignSelf: 'flex-start', paddingVertical: 2, paddingLeft: espacio[8], paddingRight: espacio[12], borderRadius: radio.completo }}>
-      <Icono nombre={icono} tam={14} color={color.textoSobreColor} />
-      <Texto variante="etiqueta" color={color.textoSobreColor}>{texto ?? t('comun.premium')}</Texto>
+      <Icono nombre={icono} tam={14} color={color.textoSobreNaranja} />
+      <Texto variante="etiqueta" color={color.textoSobreNaranja}>{texto ?? t('comun.premium')}</Texto>
     </LinearGradient>
   );
 }
 
-// ---------- Premium en Cuenta: tarjeta con borde azul, título, beneficios en texto (sin íconos) y «Obtener Premium» (degradado azul + estrella).
-// El botón abre HojaPremium con el detalle de beneficios y del cobro; «Ir a pagar» abre el pago de Google Play.
+// ---------- Premium en Cuenta: acceso a la prueba o a la gestión de suscripción.
 const BENEFICIOS_PREMIUM = ['resumen', 'telegram', 'foto'];
 
 export function TarjetaPremium({ activo, onObtener, onGestionar }) {
@@ -397,64 +392,9 @@ export function TarjetaPremium({ activo, onObtener, onGestionar }) {
       {activo ? (
         <>
           <Texto variante="pequeno" color={color.textoSecundario}>{t('premium.activoTexto')}</Texto>
-          {/* Flujo M: ver el plan, cambiarlo o cancelarlo en Google Play y restaurar la compra. */}
           {onGestionar && <Boton texto={t('suscripcion.gestionar')} estilo="contorno" icono="card-outline" onPress={onGestionar} anchoCompleto />}
         </>
       ) : <BotonDegradado texto={t('premium.obtener')} icono="star" onPress={onObtener} />}
     </View>
-  );
-}
-
-export function HojaPremium({ visible, onCerrar, onPagar, pagando }) {
-  const { t } = useTranslation();
-  const [paso, setPaso] = useState('detalle'); // 'detalle' → 'pago' (solo en el prototipo: simula la hoja de Google Play)
-  const cerrar = () => { setPaso('detalle'); onCerrar(); };
-  const pie = paso === 'detalle' ? (
-    <>
-      <Boton texto={t('premium.irAPagar')} onPress={() => setPaso('pago')} anchoCompleto />
-      <Boton texto={t('paywall.ahoraNo')} estilo="fantasma" onPress={cerrar} anchoCompleto />
-    </>
-  ) : (
-    <>
-      <Boton texto={t('premium.simularCompra')} cargando={pagando} onPress={async () => { await onPagar(); setPaso('detalle'); }} anchoCompleto />
-      <Boton texto={t('comun.cancelar')} estilo="fantasma" onPress={() => setPaso('detalle')} anchoCompleto />
-    </>
-  );
-  return (
-    <HojaInferior visible={visible} onCerrar={cerrar} titulo={t('premium.titulo')} pie={pie}>
-      {paso === 'detalle' ? (
-        <View style={{ gap: espacio[16], paddingHorizontal: espacio[16] }}>
-          <Texto color={color.textoSecundario}>{t('premium.intro')}</Texto>
-          <View style={{ gap: espacio[12] }}>
-            <Texto variante="etiqueta">{t('premium.queIncluye')}</Texto>
-            {BENEFICIOS_PREMIUM.map((k) => (
-              <View key={k} style={{ gap: 2 }}>
-                <Texto variante="baseEnfasis">{t(`premium.largo.${k}.titulo`)}</Texto>
-                <Texto variante="pequeno" color={color.textoSecundario}>{t(`premium.largo.${k}.texto`)}</Texto>
-              </View>
-            ))}
-            <Texto variante="pequeno" color={color.textoSecundario}>{t('premium.gratis')}</Texto>
-          </View>
-          <View style={[s.tarjeta, { backgroundColor: color.fondoSutil, borderWidth: 0, gap: espacio[8] }]}>
-            <Texto variante="etiqueta">{t('premium.cobro')}</Texto>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: espacio[8] }}>
-              <Texto color={color.textoSecundario}>{t('premium.precio')}</Texto>
-              {/* [SUPUESTO] El brief no define precio ni planes. En la app real lo entrega Google Play (RevenueCat) en la moneda de la persona. */}
-              <Texto variante="baseEnfasis">{t('premium.precioPorDefinir')}</Texto>
-            </View>
-            {['cobro1', 'cobro2', 'cobro3'].map((k) => <Texto key={k} variante="pequeno" color={color.textoSecundario}>{`· ${t(`premium.${k}`)}`}</Texto>)}
-          </View>
-          <Texto variante="leyenda" color={color.textoSecundario}>{t('paywall.privacidad')}</Texto>
-        </View>
-      ) : (
-        <View style={{ gap: espacio[12], paddingHorizontal: espacio[16] }}>
-          <View style={{ gap: espacio[12], padding: espacio[16], borderRadius: radio.l, borderWidth: 1.5, borderStyle: 'dashed', borderColor: color.bordeControl }}>
-            <Texto variante="etiqueta" color={color.textoSecundario}>{t('cuenta.demo')}</Texto>
-            <Texto variante="baseEnfasis">{t('premium.simulacionTitulo')}</Texto>
-            <Texto variante="pequeno" color={color.textoSecundario}>{t('premium.simulacionTexto')}</Texto>
-          </View>
-        </View>
-      )}
-    </HojaInferior>
   );
 }

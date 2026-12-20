@@ -8,7 +8,7 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "predeploy": "expo export -p web && cp dist/index.html dist/404.html && : > dist/.gitignore",
+    "predeploy": "expo export -p web && node scripts/preparar-web.cjs",
     "deploy": "gh-pages --nojekyll --dotfiles --remove '.claude/**' -d dist"
   },
   "dependencies": {

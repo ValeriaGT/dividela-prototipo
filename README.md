@@ -6,7 +6,7 @@ Front del rediseño de Dividela en Expo (SDK 54) con datos simulados. Todas las 
 
 **https://valeriagt.github.io/dividela-prototipo/**: se abre en el navegador del celular, sin instalar nada.
 
-Entra con `ana@ejemplo.com` / `demo1234`. Los datos son de prueba y se guardan solo en tu navegador: lo que hagas no lo ve nadie más.
+Entra con `ana@ejemplo.com` / `demo1234`. Los datos son de prueba y se guardan solo en tu navegador: lo que hagas no lo ve nadie más. También puedes abrir la [política de privacidad del prototipo](https://valeriagt.github.io/dividela-prototipo/privacidad/) y la [página de eliminación de cuenta](https://valeriagt.github.io/dividela-prototipo/eliminacion-de-cuenta/) sin iniciar sesión.
 
 ## Cómo correrlo
 
@@ -42,7 +42,7 @@ Para probar unirse a un grupo: código `K7P4QX` (Piso Koramangala) o un enlace `
 | D · Saldar | `grupo/[id]/saldar` («Ya pagué» con comprobante obligatorio si fue transferencia), confirmación del otro lado, «Me pagó» |
 | E · Recordar | `grupo/[id]/recordar` (app, WhatsApp, SMS; mensaje en el idioma de quien recibe) |
 | G · Viaje con varias monedas | `grupo/[id]/gasto` (moneda desde el campo de monto), `grupo/[id]` (saldo por moneda + total aproximado), `grupo/[id]/unificar` (resumen con el cambio de cada día y confirmación). Demo: grupo «Viaje a Tailandia» (฿, US$ y €; Bruno cobra en euros) |
-| Cuenta | idioma, moneda (por defecto en grupos nuevos y en la que cobras al unificar), tarjeta «Dividela Premium» → hoja con beneficios y cobro → «Ir a pagar» (Google Play, simulado) |
+| Cuenta | idioma, moneda (por defecto en grupos nuevos y en la que cobras al unificar), prueba local de Premium sin cobros ni renovación, gestión en Suscripción y eliminación de cuenta de prueba |
 
 ## Estructura
 

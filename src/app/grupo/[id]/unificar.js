@@ -57,6 +57,11 @@ function TarjetaDeuda({ deuda, gastos, monedaGrupo, nombre, uid }) {
                   {formatearFecha(gasto.fecha, i18n.language)} · {fm(Math.abs(original), moneda)}
                   {moneda !== deuda.moneda && tasa ? ` · ${t('viaje.tasa', { de: simboloMoneda(moneda, i18n.language), valor: fmtTasa(tasa, i18n.language), a: simboloMoneda(deuda.moneda, i18n.language) })}` : ''}
                 </Texto>
+                {moneda !== deuda.moneda && !!tasa && !!gasto.cambio?.fecha && (
+                  <Texto variante="leyenda" color={color.textoSecundario}>
+                    {t('viaje.tasaFecha', { fecha: formatearFecha(gasto.cambio.fecha, i18n.language, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) })}
+                  </Texto>
+                )}
               </View>
               {/* + suma a la deuda (pagó quien cobra); − la baja (pagó quien debe). Con signo, no solo con color. */}
               <Texto variante="baseEnfasis" color={convertido > 0 ? color.textoPrincipal : color.textoSecundario}>

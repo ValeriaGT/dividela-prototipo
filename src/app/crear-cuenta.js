@@ -5,9 +5,10 @@ import { Platform, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { volver } from '../logica/navegacion';
 import { useTranslation } from 'react-i18next';
-import { Pantalla, BarraSuperior, Texto, Boton, CampoTexto, CampoCelular } from '../componentes';
+import { Pantalla, BarraSuperior, Texto, Boton, CampoTexto, CampoCelular, useAviso } from '../componentes';
 import { PAIS_INICIAL, paisPorIso, celularValido, celularCompleto } from '../logica/paises';
 import { api, CODIGOS_ERROR } from '../servicios';
+import { EnlacePrivacidad } from '../componentes/privacidad';
 import { useSesion } from '../estado/sesion';
 import { color, espacio } from '../tema';
 
@@ -17,6 +18,7 @@ export default function CrearCuenta() {
   const { codigo } = useLocalSearchParams();
   const { t, i18n } = useTranslation();
   const { entrar } = useSesion();
+  const aviso = useAviso();
   const [nombre, setNombre] = useState('');
   const [correo, setCorreo] = useState('');
   const [celular, setCelular] = useState('');
@@ -45,7 +47,12 @@ export default function CrearCuenta() {
     catch (e) { if (e.codigo === CODIGOS_ERROR.CORREO_EN_USO) setEnUso(true); }
     finally { setOcupado(null); }
   };
-  const social = (cual, fn) => async () => { setOcupado(cual); try { await despues(await fn()); } finally { setOcupado(null); } };
+  const social = (cual, fn) => async () => {
+    setOcupado(cual);
+    try { await despues(await fn()); }
+    catch { aviso(t('comun.errorGenerico'), { tipo: 'error' }); }
+    finally { setOcupado(null); }
+  };
 
   return (
     <Pantalla barra={<BarraSuperior titulo={t('cuentaNueva.titulo')} onVolver={() => volver('/bienvenida')} />}
@@ -54,6 +61,7 @@ export default function CrearCuenta() {
         <Boton texto={t('cuentaNueva.yaTengo')} estilo="fantasma" anchoCompleto onPress={() => router.replace({ pathname: '/iniciar-sesion', params: conCodigo })} />
       </>}>
       <Texto color={color.textoSecundario}>{t('cuentaNueva.texto')}</Texto>
+      <Texto variante="pequeno" color={color.textoSecundario}>{t('privacidad.soloDatosPrueba')}</Texto>
       <CampoTexto etiqueta={t('cuentaNueva.nombre')} value={nombre} onChangeText={setNombre} ayuda={t('cuentaNueva.nombreAyuda')} error={errNombre} autoComplete="name" />
       <CampoTexto etiqueta={t('cuentaNueva.correo')} value={correo} onChangeText={(v) => { setCorreo(v); setEnUso(false); }} ayuda={t('cuentaNueva.correoAyuda')} error={errCorreo}
         keyboardType="email-address" inputMode="email" autoCapitalize="none" autoComplete="email" textContentType="username" />
@@ -70,6 +78,7 @@ export default function CrearCuenta() {
       {Platform.OS === 'ios' && (
         <Boton texto={t('cuentaNueva.apple')} icono="logo-apple" estilo="secundario" onPress={social('a', api.entrarConApple)} cargando={ocupado === 'a'} anchoCompleto />
       )}
+      <EnlacePrivacidad />
     </Pantalla>
   );
 }

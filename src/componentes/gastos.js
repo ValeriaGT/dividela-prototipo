@@ -92,7 +92,7 @@ export function MontosPorConfirmar({ porMoneda = {} }) {
   );
 }
 
-export function TarjetaBalance({ neto, detalle, porConfirmar = {}, accion }) {
+export function TarjetaBalance({ neto, porConfirmar = {} }) {
   const { t, i18n } = useTranslation();
   const { fm } = useMonto();
   const estado = neto > 0 ? 'teDeben' : neto < 0 ? 'debes' : 'alDia';
@@ -115,15 +115,13 @@ export function TarjetaBalance({ neto, detalle, porConfirmar = {}, accion }) {
         <Icono nombre={cfg[0]} tam={18} color={cfg[1]} />
         <Texto variante="baseEnfasis" color={estado === 'alDia' ? color.textoPrincipal : cfg[1]}>{etiqueta}</Texto>
       </View>
-      {!!detalle && <Texto variante="pequeno" color={color.textoSecundario} style={{ textAlign: 'center' }}>{detalle}</Texto>}
       <MontosPorConfirmar porMoneda={porConfirmar} />
-      {!!accion && <View style={{ alignSelf: 'stretch', marginTop: espacio[4] }}>{accion}</View>}
     </View>
   );
 }
 
 // ---------- Balance por moneda (viajes, flujo G): «Debes ฿1.200» y «Te deben US$25» + total aproximado.
-export function TarjetaBalanceMonedas({ titulo, porMoneda, aprox, monedaPersona, texto, accion }) {
+export function TarjetaBalanceMonedas({ titulo, porMoneda, aprox, monedaPersona, texto, notaCambio, accion }) {
   const { t, i18n } = useTranslation();
   const filas = Object.entries(porMoneda);
   return (
@@ -153,6 +151,7 @@ export function TarjetaBalanceMonedas({ titulo, porMoneda, aprox, monedaPersona,
           {t(aprox < 0 ? 'viaje.aproxDebes' : 'viaje.aproxTeDeben', { monto: formatearMonto(Math.abs(aprox), i18n.language, monedaPersona) })}
         </Texto>
       )}
+      {filas.length > 0 && !!notaCambio && <Texto variante="leyenda" color={color.textoSecundario}>{notaCambio}</Texto>}
       {!!texto && <Texto variante="pequeno" color={color.textoSecundario}>{texto}</Texto>}
       {accion}
     </View>
