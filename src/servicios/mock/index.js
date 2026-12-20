@@ -7,9 +7,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { crearSemilla } from './semilla';
 import { ErrorApi, CODIGOS_ERROR } from '../contrato';
 import { cambioDelDia } from './tasas';
-import { calcularUnificacion, gastosPorUnificar, convertir, monedaDe } from '../../logica/cambio';
+import { calcularUnificacion, gastosPorUnificar, convertir, monedaDe, deudasDelGrupo } from '../../logica/cambio';
 import { derivarAvisos, PREFERENCIAS_INICIALES } from '../../logica/notificaciones';
 import { pendientesDe, motivoBloqueoGasto, camposCambiados } from '../../logica/miembros';
+import { enlaceInvitacion, normalizarCodigo } from '../../logica/invitacion';
 import { registrarCategoriasPropias } from '../../logica/categorias';
 
 const CLAVE = 'dividela-prototipo/v3'; // v3: gastos en varias monedas (flujo G)
@@ -122,6 +123,28 @@ function grupoDeMiembro(grupoId) {
   if (!g || !g.miembrosIds.includes(db.sesion)) throw new ErrorApi(CODIGOS_ERROR.NO_AUTORIZADO);
   return g;
 }
+function saldoParaPago(grupo, de, para, moneda) {
+  const gastos = db.gastos.filter((g) => g.grupoId === grupo.id && !g.borrado);
+  const pagos = db.pagos.filter((p) => p.grupoId === grupo.id);
+  const unificaciones = (db.unificaciones ?? []).filter((u) => u.grupoId === grupo.id);
+  const { multi, disponibles } = deudasDelGrupo(verGrupo(grupo), gastos, pagos, unificaciones);
+  const divisa = moneda ?? grupo.moneda;
+  const monto = disponibles.find((d) => d.de === de && d.para === para && (d.moneda ?? grupo.moneda) === divisa)?.monto ?? 0;
+  return { monto, moneda: divisa, esMultimoneda: multi };
+}
+function validarMontoPago(grupo, de, para, monto, moneda) {
+  if (de === para || !Number.isSafeInteger(monto) || monto <= 0) throw new ErrorApi(CODIGOS_ERROR.DATOS_INVALIDOS);
+  const saldo = saldoParaPago(grupo, de, para, moneda);
+  if (monto > saldo.monto) throw new ErrorApi(CODIGOS_ERROR.PAGO_EXCEDE_SALDO, null, saldo);
+  return saldo;
+}
+function pagoPendienteDelGrupo(pagoId, actor, estado) {
+  const p = db.pagos.find((x) => x.id === pagoId);
+  if (!p || p[actor] !== yo().id) throw new ErrorApi(CODIGOS_ERROR.NO_AUTORIZADO);
+  grupoDeMiembro(p.grupoId);
+  if (p.estado !== 'por_confirmar' && p.estado !== estado) throw new ErrorApi(CODIGOS_ERROR.PAGO_YA_RESUELTO);
+  return p;
+}
 /** Nombre de categoría propia: obligatorio y sin repetir dentro del grupo (sin distinguir mayúsculas). */
 function validarCategoria(g, nombre, exceptoId) {
   const limpio = String(nombre ?? '').trim();
@@ -130,7 +153,6 @@ function validarCategoria(g, nombre, exceptoId) {
   return limpio;
 }
 const normalizarCorreo = (c) => String(c ?? '').trim().toLowerCase();
-const normalizarCodigo = (c) => String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export const apiSimulada = {
   // ---------- Sesión
@@ -282,7 +304,7 @@ export const apiSimulada = {
   },
   async obtenerInvitacion(grupoId) {
     await cargar(); const g = grupoDeMiembro(grupoId);
-    return { codigo: g.codigo, enlace: `https://dividela.app/unirse/${g.codigo}` };
+    return { codigo: g.codigo, enlace: enlaceInvitacion(g.codigo) };
   },
 
   // ---------- Gastos
@@ -310,10 +332,14 @@ export const apiSimulada = {
     await guardar(false);
   },
   async agregarGasto(grupoId, datos) {
-    await cargar(); await esperar(); const u = yo(); grupoDeMiembro(grupoId);
-    const suma = Object.values(datos.partes).reduce((a, b) => a + b, 0);
-    if (suma !== datos.monto) throw new ErrorApi(CODIGOS_ERROR.SUMA_NO_COINCIDE);
-    const g = db.grupos[grupoId];
+    await cargar(); await esperar(); const u = yo(); const g = grupoDeMiembro(grupoId);
+    if (g.miembrosIds.length < 2) throw new ErrorApi(CODIGOS_ERROR.GRUPO_SIN_COMPANIA);
+    const partes = Object.entries(datos.partes);
+    if (!datos.descripcion?.trim() || !Number.isSafeInteger(datos.monto) || datos.monto <= 0 ||
+      !g.miembrosIds.includes(datos.pagadoPor) || partes.some(([miembro, parte]) => !g.miembrosIds.includes(miembro) || !Number.isSafeInteger(parte) || parte < 0)) {
+      throw new ErrorApi(CODIGOS_ERROR.DATOS_INVALIDOS);
+    }
+    if (partes.reduce((suma, [, parte]) => suma + parte, 0) !== datos.monto) throw new ErrorApi(CODIGOS_ERROR.SUMA_NO_COINCIDE);
     // El backend guarda el cambio del día junto al gasto: así la unificación usa el cambio de cuando se agregó.
     const gasto = { id: id('x'), grupoId, fecha: ahora(), creadoPor: u.id, recurrente: false, moneda: g.moneda, ...datos, cambio: cambioDelDia() };
     db.gastos.push(gasto);
@@ -423,42 +449,49 @@ export const apiSimulada = {
     await cargar(); await esperar(); grupoDeMiembro(grupoId);
     return db.pagos.filter((p) => p.grupoId === grupoId).sort((a, b) => b.creadoEn.localeCompare(a.creadoEn)).map((p) => ({ ...p }));
   },
+  async obtenerSaldoParaPago(grupoId, para, moneda) {
+    await cargar(); await esperar(150);
+    return saldoParaPago(grupoDeMiembro(grupoId), yo().id, para, moneda);
+  },
   async registrarPago({ grupoId, para, monto, metodo, comprobanteUri, moneda }) {
-    await cargar(); await esperar(); const u = yo(); grupoDeMiembro(grupoId);
+    await cargar(); await esperar(); const u = yo(); const grupo = grupoDeMiembro(grupoId);
+    if (metodo !== 'transferencia' && metodo !== 'efectivo') throw new ErrorApi(CODIGOS_ERROR.DATOS_INVALIDOS);
     if (metodo === 'transferencia' && !comprobanteUri) throw new ErrorApi(CODIGOS_ERROR.FALTA_COMPROBANTE);
+    const saldo = validarMontoPago(grupo, u.id, para, monto, moneda);
     // Si quien cobra ya salió del grupo no puede confirmar: el pago cuenta como hecho y queda el comprobante. [SUPUESTO]
     const salio = !db.grupos[grupoId].miembrosIds.includes(para);
-    const p = { id: id('p'), grupoId, de: u.id, para, monto, moneda: moneda ?? null, metodo, comprobanteUri: comprobanteUri ?? null,
+    const p = { id: id('p'), grupoId, de: u.id, para, monto, moneda: saldo.esMultimoneda ? saldo.moneda : null, metodo,
+      comprobanteUri: metodo === 'transferencia' ? comprobanteUri : null,
       estado: salio ? 'confirmado' : 'por_confirmar', marcadoPor: 'pagador', creadoEn: ahora(), recordatorios: [],
       ...(salio ? { resueltoEn: ahora(), sinConfirmar: true } : {}) };
     db.pagos.push(p); await guardar();
     return { ...p };
   },
   async marcarMePagaron({ grupoId, de, monto, moneda }) {
-    await cargar(); await esperar(); const u = yo(); grupoDeMiembro(grupoId);
-    const p = { id: id('p'), grupoId, de, para: u.id, monto, moneda: moneda ?? null, metodo: 'efectivo', comprobanteUri: null,
+    await cargar(); await esperar(); const u = yo(); const grupo = grupoDeMiembro(grupoId);
+    const saldo = validarMontoPago(grupo, de, u.id, monto, moneda);
+    const p = { id: id('p'), grupoId, de, para: u.id, monto, moneda: saldo.esMultimoneda ? saldo.moneda : null, metodo: 'efectivo', comprobanteUri: null,
       estado: 'confirmado', marcadoPor: 'receptor', creadoEn: ahora(), resueltoEn: ahora(), recordatorios: [] };
     db.pagos.push(p); await guardar();
     return { ...p };
   },
   async confirmarPago(pagoId) {
-    await cargar(); await esperar(); const u = yo();
-    const p = db.pagos.find((x) => x.id === pagoId);
-    if (!p || p.para !== u.id) throw new ErrorApi(CODIGOS_ERROR.NO_AUTORIZADO);
+    await cargar(); await esperar();
+    const p = pagoPendienteDelGrupo(pagoId, 'para', 'confirmado');
+    if (p.estado === 'confirmado') return { ...p };
     p.estado = 'confirmado'; p.resueltoEn = ahora(); await guardar();
     return { ...p };
   },
   async rechazarPago(pagoId) {
-    await cargar(); await esperar(); const u = yo();
-    const p = db.pagos.find((x) => x.id === pagoId);
-    if (!p || p.para !== u.id) throw new ErrorApi(CODIGOS_ERROR.NO_AUTORIZADO);
+    await cargar(); await esperar();
+    const p = pagoPendienteDelGrupo(pagoId, 'para', 'rechazado');
+    if (p.estado === 'rechazado') return { ...p };
     p.estado = 'rechazado'; p.resueltoEn = ahora(); await guardar();
     return { ...p };
   },
   async recordarConfirmacion(pagoId) {
-    await cargar(); await esperar(); const u = yo();
-    const p = db.pagos.find((x) => x.id === pagoId);
-    if (!p || p.de !== u.id) throw new ErrorApi(CODIGOS_ERROR.NO_AUTORIZADO);
+    await cargar(); await esperar();
+    const p = pagoPendienteDelGrupo(pagoId, 'de');
     p.recordatorios.push(ahora()); await guardar();
     return { ...p };
   },

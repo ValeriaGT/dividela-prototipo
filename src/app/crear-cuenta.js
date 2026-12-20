@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { rutaInvitacion } from '../logica/invitacion';
 import { volver } from '../logica/navegacion';
 import { useTranslation } from 'react-i18next';
 import { Pantalla, BarraSuperior, Texto, Boton, CampoTexto, CampoCelular, useAviso } from '../componentes';
@@ -34,22 +35,22 @@ export default function CrearCuenta() {
   const errClave = intento && contrasena.length < 6 ? t('cuentaNueva.contrasenaError') : null;
   const conCodigo = codigo ? { codigo } : {};
 
-  const despues = async (u) => {
+  const despues = (u) => {
     entrar(u);
-    if (codigo) { const g = await api.unirseConCodigo(codigo); router.replace(`/grupo/${g.id}`); }
+    if (codigo) router.replace(rutaInvitacion(codigo));
     else router.replace('/grupo/nuevo');
   };
   const crear = async () => {
     setIntento(true); setEnUso(false);
     if (!nombre.trim() || !correoValido(correo) || !celularValido(pais, celular) || contrasena.length < 6) return;
     setOcupado('correo');
-    try { await despues(await api.crearCuenta({ nombre, correo, celular: celularCompleto(pais, celular), contrasena, idioma: i18n.language })); }
+    try { despues(await api.crearCuenta({ nombre, correo, celular: celularCompleto(pais, celular), contrasena, idioma: i18n.language })); }
     catch (e) { if (e.codigo === CODIGOS_ERROR.CORREO_EN_USO) setEnUso(true); }
     finally { setOcupado(null); }
   };
   const social = (cual, fn) => async () => {
     setOcupado(cual);
-    try { await despues(await fn()); }
+    try { despues(await fn()); }
     catch { aviso(t('comun.errorGenerico'), { tipo: 'error' }); }
     finally { setOcupado(null); }
   };

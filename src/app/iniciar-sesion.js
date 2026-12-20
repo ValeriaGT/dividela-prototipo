@@ -10,6 +10,7 @@ import { Pantalla, BarraSuperior, Texto, Boton, CampoTexto, Ayuda, useAviso } fr
 import { api, CODIGOS_ERROR } from '../servicios';
 import { EnlacePrivacidad } from '../componentes/privacidad';
 import { useSesion } from '../estado/sesion';
+import { rutaInvitacion } from '../logica/invitacion';
 import { volver } from '../logica/navegacion';
 import { color, espacio } from '../tema';
 
@@ -25,21 +26,21 @@ export default function IniciarSesion() {
   const [error, setError] = useState(null);
   const [ocupado, setOcupado] = useState(null);
 
-  const despues = async (u) => {
+  const despues = (u) => {
     entrar(u);
-    if (codigo) { const g = await api.unirseConCodigo(codigo); router.replace(`/grupo/${g.id}`); }
+    if (codigo) router.replace(rutaInvitacion(codigo));
     else router.replace(paraEliminar ? '/eliminar-cuenta' : destino === 'premium' ? '/premium' : '/grupos');
   };
   const conCorreo = async () => {
     if (!correo.trim() || !contrasena) { setError(t('login.faltan')); return; }
     setError(null); setOcupado('correo');
-    try { await despues(await api.iniciarSesion({ correo, contrasena })); }
+    try { despues(await api.iniciarSesion({ correo, contrasena })); }
     catch (e) { setError(e.codigo === CODIGOS_ERROR.CREDENCIALES_INVALIDAS ? t('login.incorrectos') : t('comun.errorGenerico')); }
     finally { setOcupado(null); }
   };
   const social = (cual, fn) => async () => {
     setOcupado(cual);
-    try { await despues(await fn()); } catch { aviso(t('comun.errorGenerico'), { tipo: 'error' }); } finally { setOcupado(null); }
+    try { despues(await fn()); } catch { aviso(t('comun.errorGenerico'), { tipo: 'error' }); } finally { setOcupado(null); }
   };
   // Respuesta neutra: no dice si el correo tiene cuenta (evita que alguien averigüe quién usa la app).
   const olvide = async () => {

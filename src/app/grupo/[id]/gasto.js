@@ -9,9 +9,9 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { volver } from '../../../logica/navegacion';
 import { useTranslation } from 'react-i18next';
 import {
-  Pantalla, BarraSuperior, Texto, Boton, CampoTexto, CampoMonto, ChipCategoria, ListaOpciones, FilaMiembro, Casilla, Seccion, Cargando, EstadoError, FuncionPremium, Ayuda, HojaInferior, SelectorMoneda, AvisoPresupuesto, HojaCategoria, useAviso, iconoCategoria, nombreCategoria, categoriasDeGrupo, s,
+  Pantalla, BarraSuperior, Texto, Boton, CampoTexto, CampoMonto, ChipCategoria, ListaOpciones, FilaMiembro, Casilla, Seccion, Cargando, EstadoError, EstadoVacio, FuncionPremium, Ayuda, HojaInferior, SelectorMoneda, AvisoPresupuesto, HojaCategoria, useAviso, iconoCategoria, nombreCategoria, categoriasDeGrupo, s,
 } from '../../../componentes';
-import { api } from '../../../servicios';
+import { api, CODIGOS_ERROR } from '../../../servicios';
 import { useMonto } from '../../../estado/moneda';
 import { useConsulta, useSesion } from '../../../estado/sesion';
 import { useAvisosTelefono } from '../../../estado/avisos';
@@ -139,10 +139,20 @@ function FormularioGasto({ id, editar, usuario }) {
     );
   }
 
+  if (!editar && grupo.miembros.length < 2) {
+    return (
+      <Pantalla barra={barra}>
+        <EstadoVacio ilustracion="grupoSinGastos" titulo={t('grupo.soloTitulo')} texto={t('grupo.soloTexto')}
+          accion={<Boton texto={t('grupo.invitarPrimero')} onPress={() => router.push(`/grupo/${id}/invitar`)} />} />
+      </Pantalla>
+    );
+  }
+
   const orden = categoriasDeGrupo(grupo);
   const miMoneda = usuario.moneda ?? grupo.moneda;
   const nombre = (x) => (x === usuario.id ? t('comun.tu') : grupo.miembros.find((m) => m.id === x)?.nombre);
-  const errMonto = intento && monto <= 0 ? t('gasto.montoError') : null;
+  const montoValido = monto > 0 && !/^\s*[-−]/.test(montoTxt);
+  const errMonto = intento && !montoValido ? t('gasto.montoError') : null;
   const errDesc = intento && !descripcion.trim() ? t('gasto.descripcionError') : null;
   const fmtPct = (v) => new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 2 }).format(v / 100);
   const errSuma = diferenciaPct
@@ -166,7 +176,7 @@ function FormularioGasto({ id, editar, usuario }) {
 
   const guardar = async () => {
     setIntento(true);
-    if (guardando.current || monto <= 0 || !descripcion.trim() || diferencia !== 0 || diferenciaPct || participantes.length === 0) return;
+    if (guardando.current || !montoValido || !descripcion.trim() || diferencia !== 0 || diferenciaPct || participantes.length === 0) return;
     guardando.current = true;
     setOcupado(true);
     try {
@@ -182,7 +192,10 @@ function FormularioGasto({ id, editar, usuario }) {
       volver(`/grupo/${id}`);
       // Flujo I: después del gasto (cuando el aviso ya tiene sentido), no al crear la cuenta. Espera un poco para no tapar «Deshacer».
       setTimeout(() => pedirAvisos('gasto'), 1500);
-    } catch { aviso(t('comun.errorGenerico'), { tipo: 'error' }); } finally { guardando.current = false; setOcupado(false); }
+    } catch (e) {
+      if (e.codigo === CODIGOS_ERROR.GRUPO_SIN_COMPANIA) recargarGrupo();
+      aviso(t(e.codigo === CODIGOS_ERROR.GRUPO_SIN_COMPANIA ? 'grupo.soloTexto' : 'gasto.noSeGuardo'), { tipo: 'error' });
+    } finally { guardando.current = false; setOcupado(false); }
   };
 
   return (
@@ -282,7 +295,9 @@ function FormularioGasto({ id, editar, usuario }) {
               onCambio={(inc) => cambiar(({ excluidos }) => ({ excluidos: inc ? excluidos.filter((y) => y !== m.id) : [...excluidos, m.id] }))} />;
           })}
         </View>
-        {errSuma && <Ayuda texto={errSuma} error />}
+        {intento && participantes.length === 0
+          ? <Ayuda texto={t('gasto.eligeParticipantes')} error />
+          : errSuma && <Ayuda texto={errSuma} error />}
       </Seccion>
 
       <Casilla marcada={recurrente} onCambio={(recurrente) => cambiar({ recurrente })} etiqueta={t('gasto.recurrente')} mostrarEtiqueta />

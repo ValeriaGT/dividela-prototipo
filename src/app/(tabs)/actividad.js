@@ -68,7 +68,7 @@ export default function Actividad() {
             {item.tipo === 'gasto'
               ? <View style={{ borderRadius: radio.l, overflow: 'hidden', borderWidth: 1, borderColor: color.bordeSutil }}><FilaGasto gasto={item.x} miembros={todosLosMiembros(item.g)} usuarioId={usuario.id}
                 onPress={() => router.push({ pathname: `/grupo/${item.g.id}/detalle`, params: { gasto: item.x.id } })} /></View>
-              : <TarjetaPago pago={item.x} usuarioId={usuario.id} nombre={nombreEn(item.g)} />}
+              : <TarjetaPago pago={item.x} usuarioId={usuario.id} nombre={nombreEn(item.g)} onAbrirGrupo={() => router.push(`/grupo/${item.g.id}`)} />}
           </ProveedorMoneda>
         </View>
       ))}

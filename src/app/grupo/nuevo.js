@@ -1,9 +1,9 @@
 // Flujo A · Crear un grupo y elegir el tipo (piso, hogar, amigos, pareja).
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Pantalla, BarraSuperior, Texto, Boton, CampoTexto, TarjetaTipoGrupo, SelectorMoneda, Seccion } from '../../componentes';
+import { Pantalla, BarraSuperior, Texto, Boton, CampoTexto, TarjetaTipoGrupo, SelectorMoneda, Seccion, useAviso } from '../../componentes';
 import { useSesion } from '../../estado/sesion';
 import { api } from '../../servicios';
 import { color, espacio } from '../../tema';
@@ -18,11 +18,22 @@ export default function NuevoGrupo() {
   const [nombre, setNombre] = useState('');
   const [intento, setIntento] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const guardando = useRef(false);
+  const aviso = useAviso();
   const crear = async () => {
     setIntento(true);
-    if (!nombre.trim()) return;
+    if (guardando.current || !nombre.trim()) return;
+    guardando.current = true;
     setOcupado(true);
-    try { const g = await api.crearGrupo({ nombre, tipo, moneda }); router.replace(`/grupo/${g.id}/invitar?nuevo=1`); } finally { setOcupado(false); }
+    try {
+      const g = await api.crearGrupo({ nombre, tipo, moneda });
+      router.replace(`/grupo/${g.id}/invitar?nuevo=1`);
+    } catch {
+      aviso(t('comun.errorGenerico'), { tipo: 'error' });
+    } finally {
+      guardando.current = false;
+      setOcupado(false);
+    }
   };
   return (
     <Pantalla barra={<BarraSuperior titulo={t('crearGrupo.titulo')} onVolver={() => (router.canGoBack() ? router.back() : router.replace('/grupos'))} />}

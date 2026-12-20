@@ -4,7 +4,7 @@
 // - Al unificar, cada deuda queda en la moneda de quien cobra, con el cambio del día de cada gasto, y ya no cambia.
 // Funciones puras: las usan las pantallas y la simulación del backend.
 
-import { deudasDisponibles } from './balances';
+import { deudasDisponibles, deudasSimplificadas, saldosNetos } from './balances';
 
 /**
  * @typedef {Object} Cambio        foto de las tasas de un día
@@ -121,6 +121,14 @@ export function deudasUnificadasRestantes(unificaciones, pagos) {
     const [de, para, moneda] = k.split('|');
     return { de, para, moneda, monto: Math.max(0, monto - (pagado[k] ?? 0)), porConfirmar: pendiente[k] ?? 0 };
   }).filter((d) => d.monto > 0);
+}
+
+/** Regla compartida entre el saldo del grupo y el registro de pagos. */
+export function deudasDelGrupo(grupo, gastos, pagos, unificaciones) {
+  const multi = esMultimoneda(grupo, gastos, unificaciones);
+  const deudas = multi ? deudasUnificadasRestantes(unificaciones, pagos)
+    : deudasSimplificadas(saldosNetos(grupo.miembros, gastos, pagos));
+  return { multi, deudas, disponibles: deudasDisponibles(deudas, pagos, grupo.moneda) };
 }
 
 /** Saldo de una persona por moneda en un grupo con varias monedas: deudas unificadas que quedan + gastos por unificar. */

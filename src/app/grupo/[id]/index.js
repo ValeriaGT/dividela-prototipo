@@ -1,5 +1,5 @@
 // Flujo D · Ver el balance del grupo, saldar y confirmar. También lleva al resumen del mes (flujo C) y a recordar (flujo E).
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { View, Modal } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -7,12 +7,12 @@ import {
   Pantalla, BarraSuperior, BotonIcono, Texto, Boton, Seccion, TarjetaBalance, TarjetaBalanceMonedas, MontosPorConfirmar, FilaGasto, FilaSaldo, TarjetaPago,
   EstadoVacio, EstadoError, Cargando, VideoRecompensado, TarjetaPresupuesto, HojaInferior, HojaExportar, CampoMonto, useAviso, s,
 } from '../../../componentes';
-import { api } from '../../../servicios';
+import { api, CODIGOS_ERROR } from '../../../servicios';
 import { useMonto } from '../../../estado/moneda';
 import { useConsulta, useSesion } from '../../../estado/sesion';
-import { saldosNetos, deudasSimplificadas, deudasDisponibles, saldoDeDeudas, pagosPorConfirmarPorMoneda } from '../../../logica/balances';
+import { saldoDeDeudas, pagosPorConfirmarPorMoneda } from '../../../logica/balances';
 import { nombreMes, formatearFecha, formatearMonto, etiquetaMoneda, leerMonto, montoATexto } from '../../../logica/formato';
-import { esMultimoneda, gastosPorUnificar, balancePorMoneda, totalAproximado, deudasUnificadasRestantes } from '../../../logica/cambio';
+import { deudasDelGrupo, gastosPorUnificar, balancePorMoneda, totalAproximado } from '../../../logica/cambio';
 import { progresoPresupuesto } from '../../../logica/presupuesto';
 import { nombreMiembro, todosLosMiembros } from '../../../logica/miembros';
 import { color, espacio } from '../../../tema';
@@ -27,19 +27,24 @@ async function cargarGrupo(id) {
 }
 
 export default function Grupo() {
-  const { id } = useLocalSearchParams();
+  const { id, desdeInvitacion } = useLocalSearchParams();
   const { t, i18n } = useTranslation();
   const { fm } = useMonto();
   const { usuario } = useSesion();
   const aviso = useAviso();
   const [ocupado, setOcupado] = useState(null);
+  const procesandoPago = useRef(false);
   const [mePago, setMePago] = useState(null); // { de, monto } para el diálogo «Me pagaron»
   const [mePagoTxt, setMePagoTxt] = useState(''); // se puede marcar un pago parcial, nunca más de lo que te debe
   const [opciones, setOpciones] = useState(false); // flujo K: «Más opciones» → Enviar gastos y saldos / Salir del grupo
   const [exportar, setExportar] = useState(false);
   const { datos, cargando, lento, error, recargar } = useConsulta(() => cargarGrupo(id), [id]);
 
-  const volver = () => (router.canGoBack() ? router.back() : router.replace('/grupos'));
+  const volver = () => {
+    if (desdeInvitacion === '1') router.dismissTo('/grupos');
+    else if (router.canGoBack()) router.back();
+    else router.replace('/grupos');
+  };
   const barra = (
     <BarraSuperior titulo={datos?.grupo.nombre ?? ''} onVolver={volver}
       derecha={(
@@ -62,28 +67,48 @@ export default function Grupo() {
   const uid = usuario.id;
   const nombre = (x) => (x === uid ? t('comun.tu') : nombreMiembro(grupo, x, t));
   // Flujo G: si el grupo tiene gastos en varias monedas, los saldos se unifican al final (cada quien cobra en su moneda).
-  const multi = esMultimoneda(grupo, gastos, unificaciones);
+  const { multi, deudas, disponibles } = deudasDelGrupo(grupo, gastos, pagos, unificaciones);
   const porUnificar = multi ? gastosPorUnificar(gastos, unificaciones) : [];
   const miMoneda = usuario.moneda ?? grupo.moneda;
   const miPorMoneda = balancePorMoneda(porUnificar, uid, grupo.moneda);
-  const neto = saldosNetos(grupo.miembros, gastos, pagos);
-  const deudas = multi ? deudasUnificadasRestantes(unificaciones, pagos) : deudasSimplificadas(neto);
   const porConfirmarMio = pagosPorConfirmarPorMoneda(pagos, uid, grupo.moneda);
-  const disponibles = deudasDisponibles(deudas, pagos, grupo.moneda);
   const misDeudas = disponibles.filter((d) => d.de === uid || d.para === uid);
   const pagosMios = pagos.filter((p) => (p.de === uid || p.para === uid) && (p.estado === 'por_confirmar' || (p.estado === 'rechazado' && p.de === uid)));
   const historialPagos = pagos.filter((p) => p.estado === 'confirmado').slice(0, 5);
 
   const accion = async (clave, fn, ok) => {
+    if (procesandoPago.current) return;
+    procesandoPago.current = true;
     setOcupado(clave);
-    try { await fn(); if (ok) aviso(ok); } catch { aviso(t('comun.errorGenerico'), { tipo: 'error' }); } finally { setOcupado(null); }
+    try {
+      await fn();
+      if (ok) aviso(ok);
+    } catch (e) {
+      if (e.codigo === CODIGOS_ERROR.PAGO_EXCEDE_SALDO) {
+        setMePago(null);
+        recargar();
+        aviso(t('saldar.saldoCambio'), { tipo: 'error' });
+      } else if (e.codigo === CODIGOS_ERROR.PAGO_YA_RESUELTO) {
+        recargar();
+        aviso(t('pago.yaResuelto'), { tipo: 'info' });
+      } else aviso(t('comun.errorGenerico'), { tipo: 'error' });
+    } finally {
+      procesandoPago.current = false;
+      setOcupado(null);
+    }
   };
+
+  const faltaInvitar = grupo.miembros.length < 2;
+  const invitar = () => router.push(`/grupo/${id}/invitar`);
+  const agregar = () => router.push(`/grupo/${id}/gasto`);
 
   return (
     <View style={{ flex: 1 }}>
-      {/* «Agregar gasto» fijo abajo: barra blanca con el botón azul de lado a lado (no flota sobre la lista). */}
-      <Pantalla barra={barra} pie={<Boton texto={t('nav.agregarGasto')} icono="add" anchoCompleto onPress={() => router.push(`/grupo/${id}/gasto`)} />}>
-        {!multi && (
+      <Pantalla barra={barra} pie={faltaInvitar
+        ? <Boton texto={t('grupo.invitarPrimero')} icono="person-add-outline" anchoCompleto onPress={invitar} />
+        : <Boton texto={t(gastos.length ? 'nav.agregarGasto' : 'grupo.vacioBoton')} icono="add" anchoCompleto onPress={agregar} />
+      }>
+        {!multi && gastos.length > 0 && (
           <TarjetaBalance neto={saldoDeDeudas(misDeudas, uid)} porConfirmar={porConfirmarMio} />
         )}
         {multi && porUnificar.length > 0 && (
@@ -92,12 +117,6 @@ export default function Grupo() {
             texto={t('viaje.porUnificarTexto', { moneda: etiquetaMoneda(miMoneda, i18n.language) })}
             notaCambio={cambioHoy?.fecha ? t('viaje.refFecha', { fecha: formatearFecha(cambioHoy.fecha, i18n.language, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) }) : undefined}
             accion={<Boton texto={t('viaje.unificar')} icono="git-merge-outline" anchoCompleto onPress={() => router.push(`/grupo/${id}/unificar`)} />} />
-        )}
-
-        {/* Flujo H: presupuesto opcional, justo después de «Tu balance». Sin presupuesto, solo una invitación discreta; no cambia los saldos. */}
-        {gastos.length > 0 && (
-          <TarjetaPresupuesto moneda={grupo.moneda} progreso={grupo.presupuesto ? progresoPresupuesto(grupo.presupuesto, gastos, grupo.moneda) : null}
-            onPress={() => router.push(`/grupo/${id}/presupuesto`)} onDefinir={() => router.push(`/grupo/${id}/presupuesto-editar`)} />
         )}
 
         {pagosMios.length > 0 && (
@@ -146,15 +165,19 @@ export default function Grupo() {
           );
         })()}
 
+        {/* Flujo H: presupuesto opcional, después de los pagos y los saldos. Sin presupuesto, solo una invitación discreta; no cambia los saldos. */}
+        {gastos.length > 0 && (
+          <TarjetaPresupuesto moneda={grupo.moneda} progreso={grupo.presupuesto ? progresoPresupuesto(grupo.presupuesto, gastos, grupo.moneda) : null}
+            onPress={() => router.push(`/grupo/${id}/presupuesto`)} onDefinir={() => router.push(`/grupo/${id}/presupuesto-editar`)} />
+        )}
+
         {/* La lista completa con filtros se abre desde la sección de gastos. */}
         <Seccion titulo={t('grupo.gastos')}>
           {gastos.length === 0 && grupo.miembros.length < 2 ? (
             // Solo estás tú: primero hay que invitar a alguien; dividir un gasto entre 1 no tiene sentido.
-            <EstadoVacio ilustracion="grupoSinGastos" titulo={t('grupo.soloTitulo')} texto={t('grupo.soloTexto')}
-              accion={<Boton texto={t('grupo.invitar')} icono="person-add-outline" onPress={() => router.push(`/grupo/${id}/invitar`)} />} />
+            <EstadoVacio ilustracion="grupoSinGastos" titulo={t('grupo.soloTitulo')} texto={t('grupo.soloTexto')} />
           ) : gastos.length === 0 ? (
-            <EstadoVacio ilustracion="grupoSinGastos" titulo={t('grupo.vacioTitulo')} texto={t('grupo.vacioTexto')}
-              accion={<Boton texto={t('grupo.vacioBoton')} onPress={() => router.push(`/grupo/${id}/gasto`)} />} />
+            <EstadoVacio ilustracion="grupoSinGastos" titulo={t('grupo.vacioTitulo')} texto={t('grupo.vacioTexto')} />
           ) : (
             <>
               <View style={{ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: color.bordeSutil, gap: 1, backgroundColor: color.bordeSutil }}>

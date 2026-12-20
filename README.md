@@ -30,7 +30,7 @@ No usa claves ni servicios externos. Los datos viven en memoria y en AsyncStorag
 - **Activar o quitar Premium**: muestra las funciones con y sin candado.
 - **Reiniciar datos de prueba**: vuelve a la semilla (`src/servicios/mock/semilla.js`).
 
-Para probar unirse a un grupo: código `K7P4QX` (Piso Koramangala) o un enlace `/unirse/K7P4QX`.
+Para abrir una invitación de ejemplo, usa [Piso Koramangala](https://valeriagt.github.io/dividela-prototipo/unirse/?codigo=K7P4QX) o escribe `K7P4QX`. Para probar un grupo nuevo entre dos personas, usa dos perfiles de prueba en el mismo navegador con **Cuenta → Ver la app como…**. El estado del grupo se conserva localmente.
 
 ## Qué cubre
 

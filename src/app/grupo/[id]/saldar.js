@@ -1,9 +1,9 @@
 // Flujo D · «Ya pagué». Se paga por fuera de la app; aquí solo se marca. Comprobante obligatorio para transferencias.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocalSearchParams } from 'expo-router';
 import { volver } from '../../../logica/navegacion';
 import { useTranslation } from 'react-i18next';
-import { Pantalla, BarraSuperior, Texto, Boton, CampoMonto, ControlSegmentado, SubirComprobante, Seccion, Avatar, useAviso, s } from '../../../componentes';
+import { Pantalla, BarraSuperior, Texto, Boton, CampoMonto, ControlSegmentado, SubirComprobante, Seccion, Avatar, Cargando, EstadoError, EstadoVacio, useAviso, s } from '../../../componentes';
 import { View } from 'react-native';
 import { api, CODIGOS_ERROR } from '../../../servicios';
 import { useMonto, ProveedorMoneda } from '../../../estado/moneda';
@@ -20,31 +20,37 @@ export default function SaldarConMoneda() {
 }
 
 function Saldar() {
-  const { id, para, monto: montoInicial } = useLocalSearchParams();
+  const { id, para, moneda: monedaParam, monto: montoInicial } = useLocalSearchParams();
   const { t, i18n } = useTranslation();
   const { fm, moneda } = useMonto();
-  const { moneda: monedaParam } = useLocalSearchParams();
   const aviso = useAviso();
   const { pedirAvisos } = useAvisosTelefono();
-  const { datos: grupo } = useConsulta(() => api.obtenerGrupo(id), [id]);
+  const { datos, cargando, error, recargar } = useConsulta(async () => {
+    const [grupo, saldo] = await Promise.all([api.obtenerGrupo(id), api.obtenerSaldoParaPago(id, para, monedaParam)]);
+    return { grupo, saldo };
+  }, [id, para, monedaParam]);
+  const grupo = datos?.grupo;
+  const deuda = datos?.saldo.monto ?? 0;
   // null = todavía no lo tocó: se muestra lo que debe, con el decimal del idioma ya cargado.
   const [montoEscrito, setMontoTxt] = useState(null);
-  const montoTxt = montoEscrito ?? montoATexto(Number(montoInicial ?? 0), i18n.language);
+  const sugerido = Number(montoInicial);
+  const montoTxt = montoEscrito ?? montoATexto(sugerido > 0 ? Math.min(sugerido, deuda) : deuda, i18n.language);
   const [metodo, setMetodo] = useState('transferencia');
   const [comprobante, setComprobante] = useState(null);
   const [intento, setIntento] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const enviando = useRef(false);
   const nombre = grupo ? nombreMiembro(grupo, para, t) : ''; // puede ser alguien que ya salió (flujo K)
-  const monto = leerMonto(montoTxt);
-  const deuda = Number(montoInicial ?? 0);
+  const monto = /^\s*[-−]/.test(montoTxt) ? 0 : leerMonto(montoTxt);
   // No se puede marcar más de lo que se debe: si la otra persona lo confirma, los saldos quedarían al revés.
-  const pasaDeuda = deuda > 0 && monto > deuda;
+  const pasaDeuda = monto > deuda;
   const receptorEnGrupo = grupo?.miembros.some((m) => m.id === para);
   const faltaComprobante = intento && metodo === 'transferencia' && !comprobante;
 
   const marcar = async () => {
     setIntento(true);
-    if (monto <= 0 || pasaDeuda || (metodo === 'transferencia' && !comprobante)) return;
+    if (enviando.current || monto <= 0 || pasaDeuda || (metodo === 'transferencia' && !comprobante)) return;
+    enviando.current = true;
     setOcupado(true);
     try {
       const pago = await api.registrarPago({ grupoId: id, para, monto, metodo, comprobanteUri: metodo === 'transferencia' ? comprobante : undefined, moneda: monedaParam ? moneda : undefined });
@@ -53,18 +59,38 @@ function Saldar() {
       volver(`/grupo/${id}`);
       if (pendiente) setTimeout(() => pedirAvisos('pago', { nombre }), 1200);
     } catch (e) {
-      aviso(e.codigo === CODIGOS_ERROR.FALTA_COMPROBANTE ? t('saldar.faltaComprobante') : t('comun.errorGenerico'), { tipo: 'error' });
-    } finally { setOcupado(false); }
+      if (e.codigo === CODIGOS_ERROR.PAGO_EXCEDE_SALDO) {
+        aviso(t('saldar.saldoCambio'), { tipo: 'error' });
+        recargar();
+      } else aviso(e.codigo === CODIGOS_ERROR.FALTA_COMPROBANTE ? t('saldar.faltaComprobante') : t('comun.errorGenerico'), { tipo: 'error' });
+    } finally {
+      enviando.current = false;
+      setOcupado(false);
+    }
   };
 
+  const regresar = () => volver(`/grupo/${id}`);
+  const barra = <BarraSuperior titulo={t('saldar.titulo')} onVolver={regresar} />;
+  if (cargando || error) {
+    return <Pantalla barra={barra}>{error ? <EstadoError error={error} onReintentar={recargar} /> : <Cargando />}</Pantalla>;
+  }
+  if (!deuda) {
+    return (
+      <Pantalla barra={barra}>
+        <EstadoVacio icono="checkmark-circle-outline" titulo={t('saldar.sinSaldo')} texto={t('saldar.sinSaldoTexto')}
+          accion={<Boton texto={t('saldar.volverGrupo')} onPress={regresar} />} />
+      </Pantalla>
+    );
+  }
+
   return (
-    <Pantalla barra={<BarraSuperior titulo={t('saldar.titulo')} onVolver={() => volver(`/grupo/${id}`)} />}
+    <Pantalla barra={barra}
       pie={<Boton texto={t(receptorEnGrupo === false ? 'saldar.confirmarSinReceptor' : 'saldar.confirmar')} onPress={marcar} cargando={ocupado} deshabilitado={!grupo} anchoCompleto />}>
       <View style={[s.tarjeta, { flexDirection: 'row', alignItems: 'center' }]}>
         <Avatar nombre={nombre} />
         <View style={{ flex: 1 }}>
           <Texto variante="pequeno" color={color.textoSecundario}>{t('saldar.leDebes', { nombre })}</Texto>
-          <Texto variante="montoMediano" color={color.balanceDebes}>{fm(Number(montoInicial ?? 0))}</Texto>
+          <Texto variante="montoMediano" color={color.balanceDebes}>{fm(deuda)}</Texto>
         </View>
       </View>
       <Texto variante="pequeno" color={color.textoSecundario}>{t('saldar.texto')}</Texto>

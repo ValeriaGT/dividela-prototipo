@@ -85,7 +85,7 @@ function VerComprobante({ pago }) {
 }
 
 // ---------- Tarjeta de pago: los 5 casos del Figma, según el estado y quién la mira.
-export function TarjetaPago({ pago, usuarioId, nombre, acciones = {}, ocupado }) {
+export function TarjetaPago({ pago, usuarioId, nombre, acciones = {}, ocupado, onAbrirGrupo }) {
   const { t, i18n } = useTranslation();
   const soyPagador = pago.de === usuarioId;
   const soyReceptor = pago.para === usuarioId;
@@ -104,12 +104,12 @@ export function TarjetaPago({ pago, usuarioId, nombre, acciones = {}, ocupado })
     if (recordado) insignia = 'recordatorio';
     titulo = t('pago.lePagasteA', { nombre: n(pago.para) });
     texto = t('pago.esperando', { nombre: n(pago.para) });
-    botones = <Boton texto={t('pago.recordar')} estilo="contorno" icono="notifications-outline" onPress={acciones.recordar} cargando={ocupado} anchoCompleto />;
+    if (acciones.recordar) botones = <Boton texto={t('pago.recordar')} estilo="contorno" icono="notifications-outline" onPress={acciones.recordar} cargando={ocupado} anchoCompleto />;
   } else if (pago.estado === 'por_confirmar' && soyReceptor) {
     titulo = t('pago.dicePago', { nombre: n(pago.de) });
     texto = t(pago.comprobanteRetirado ? 'pago.comprobanteRetirado' : pago.metodo === 'transferencia' ? 'pago.porTransferencia' : 'pago.enEfectivo');
     colMonto = color.balanceTeDeben;
-    botones = (
+    if (acciones.confirmar && acciones.rechazar) botones = (
       <>
         <Boton texto={t('pago.siConfirmar')} onPress={acciones.confirmar} cargando={ocupado} anchoCompleto />
         <Boton texto={t('pago.noLlego')} estilo="peligro" onPress={acciones.rechazar} deshabilitado={ocupado} anchoCompleto />
@@ -121,7 +121,7 @@ export function TarjetaPago({ pago, usuarioId, nombre, acciones = {}, ocupado })
   } else if (pago.estado === 'rechazado') {
     titulo = tituloHecho;
     texto = t('pago.rechazadoTexto', { nombre: n(pago.para) });
-    if (soyPagador) botones = <Boton texto={t('pago.marcarDeNuevo')} estilo="secundario" onPress={acciones.marcarDeNuevo} anchoCompleto />;
+    if (soyPagador && acciones.marcarDeNuevo) botones = <Boton texto={t('pago.marcarDeNuevo')} estilo="secundario" onPress={acciones.marcarDeNuevo} anchoCompleto />;
   } else {
     titulo = t('pago.lePago', { de: n(pago.de), para: n(pago.para) });
     texto = t('pago.esperando', { nombre: n(pago.para) });
@@ -133,7 +133,9 @@ export function TarjetaPago({ pago, usuarioId, nombre, acciones = {}, ocupado })
       <Texto color={color.textoSecundario}>{titulo}</Texto>
       <Texto variante="montoMediano" color={colMonto}>{monto}</Texto>
       <Texto variante="pequeno" color={color.textoSecundario}>{texto}</Texto>
-      {botones}
+      {botones ?? (pago.estado !== 'confirmado' && !!onAbrirGrupo
+        ? <Boton texto={t('saldar.volverGrupo')} estilo="contorno" onPress={onAbrirGrupo} anchoCompleto />
+        : null)}
       <VerComprobante pago={pago} />
     </View>
   );

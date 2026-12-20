@@ -119,6 +119,9 @@ export const CODIGOS_ERROR = {
   CODIGO_INVALIDO: 'CODIGO_INVALIDO',           // código de grupo inexistente o vencido
   YA_ES_MIEMBRO: 'YA_ES_MIEMBRO',
   SUMA_NO_COINCIDE: 'SUMA_NO_COINCIDE',         // partes ≠ monto
+  GRUPO_SIN_COMPANIA: 'GRUPO_SIN_COMPANIA',
+  PAGO_EXCEDE_SALDO: 'PAGO_EXCEDE_SALDO',
+  PAGO_YA_RESUELTO: 'PAGO_YA_RESUELTO',
   FALTA_COMPROBANTE: 'FALTA_COMPROBANTE',       // pago por transferencia sin comprobante
   REQUIERE_PREMIUM: 'REQUIERE_PREMIUM',
   RECORDATORIO_YA_ENVIADO: 'RECORDATORIO_YA_ENVIADO', // un recordatorio de cobro por persona en cada cierre (supuesto)
@@ -175,6 +178,7 @@ export class ErrorApi extends Error {
  *
  * Saldos y pagos (flujo D)
  *   listarPagos(grupoId): Promise<Pago[]>
+ *   obtenerSaldoParaPago(grupoId, para, moneda?): Promise<{ monto: number, moneda: string }>
  *   registrarPago({ grupoId, para, monto, metodo, comprobanteUri }): Promise<Pago>   // «Ya pagué» → por_confirmar
  *   marcarMePagaron({ grupoId, de, monto }): Promise<Pago>                          // receptor → confirmado
  *     Ambos aceptan pagos parciales, pero nunca más de lo que se debe entre esas dos personas (la app ya lo impide;

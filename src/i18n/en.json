@@ -38,7 +38,8 @@
     "ayuda": "The person who created the group has it.",
     "invalido": "That code doesn't exist or has expired. Ask whoever invited you for a new one.",
     "ver": "See the group",
-    "vencidaTitulo": "This invite has expired"
+    "vencidaTitulo": "This invite has expired",
+    "ejemplo": "Demo code: {{codigo}}"
   },
   "invitacion": {
     "titulo": "You've been invited to a group",
@@ -48,8 +49,11 @@
     "unirme": "Join the group",
     "otroCodigo": "Use another code",
     "yaTengo": "I already have an account",
-    "yaEstas": "You’re already in this group",
-    "abrirGrupo": "Open the group"
+    "yaEstas": "You're already in this group",
+    "abrirGrupo": "Open the group",
+    "crearCuenta": "Create an account to join",
+    "acceder": "Sign in to join",
+    "demoLocal": "Groups created in the demo are available in the browser where they were created."
   },
   "cuentaNueva": {
     "titulo": "Create your account",
@@ -115,7 +119,12 @@
     "whatsapp": "Share on WhatsApp",
     "compartir": "Share",
     "despues": "I'll do it later",
-    "mensaje": "Join “{{grupo}}” on Dividela to split expenses: {{enlace}} (code {{codigo}})"
+    "mensaje": "Join “{{grupo}}” on Dividela to split expenses: {{enlace}} (code {{codigo}})",
+    "demoLocal": "To test a new group, switch profiles in Account in this same tab. The data stays in this browser.",
+    "irGrupo": "Go to group",
+    "copiarInvitacion": "Copy full invitation",
+    "invitacionCopiada": "Invitation copied. You can paste it now.",
+    "noCopiado": "Couldn't copy it. Select the link or code to copy it manually."
   },
   "grupos": {
     "titulo": "Your groups",
@@ -159,7 +168,8 @@
     "salir": "Leave group",
     "exportar": "Send expenses and balances",
     "soloTitulo": "For now it’s just you",
-    "soloTexto": "Invite the people you share expenses with. Once they join, Dividela works out who owes whom."
+    "soloTexto": "Invite another person and wait for them to join. Then you can split your first expense.",
+    "invitarPrimero": "Invite someone"
   },
   "fila": {
     "pago": "{{nombre}} paid",
@@ -213,7 +223,9 @@
     "guardarCambios": "Save changes",
     "editadoOk": "Changes saved",
     "telegramPaso1Listo": "Your account is already connected to @DividelaBot.",
-    "otrasFormas": "Other ways to add the expense"
+    "otrasFormas": "Other ways to add the expense",
+    "noSeGuardo": "The expense wasn't saved. Your draft is still available.",
+    "eligeParticipantes": "Select at least one person to split this expense with."
   },
   "categorias": {
     "comida": "Eating out",
@@ -252,7 +264,11 @@
     "enviado": "Done. {{nombre}} needs to confirm they received it.",
     "montoMayor": "You owe {{monto}}. You can’t mark more than that.",
     "confirmarSinReceptor": "Record payment",
-    "registrado": "Payment recorded"
+    "registrado": "Payment recorded",
+    "saldoCambio": "The available balance changed. Check it before recording the payment.",
+    "sinSaldo": "There is no available balance to pay this person",
+    "sinSaldoTexto": "Check the group. A payment may be waiting for confirmation, or the balance may be paid.",
+    "volverGrupo": "Go to group"
   },
   "pago": {
     "porConfirmar": "To be confirmed",
@@ -282,7 +298,8 @@
     "mePagaronDebe": "{{nombre}} owes you {{monto}}. If they paid only part of it, change the amount.",
     "mePagaronMonto": "Amount they paid you",
     "mePagaronMayor": "{{nombre}} owes you {{monto}}. You can’t mark more than that.",
-    "comprobanteRetirado": "The proof was removed when the account was deleted. Confirm only if you received the money."
+    "comprobanteRetirado": "The proof was removed when the account was deleted. Confirm only if you received the money.",
+    "yaResuelto": "This payment was already reviewed. The group shows its current status."
   },
   "recordar": {
     "titulo": "Send a payment reminder",

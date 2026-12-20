@@ -38,7 +38,8 @@
     "ayuda": "Te lo da quien creó el grupo.",
     "invalido": "Ese código no existe o ya venció. Pídele uno nuevo a quien te invitó.",
     "ver": "Ver el grupo",
-    "vencidaTitulo": "Esta invitación ya venció"
+    "vencidaTitulo": "Esta invitación ya venció",
+    "ejemplo": "Código de prueba: {{codigo}}"
   },
   "invitacion": {
     "titulo": "Te invitaron a un grupo",
@@ -49,7 +50,10 @@
     "otroCodigo": "Usar otro código",
     "yaTengo": "Ya tengo cuenta",
     "yaEstas": "Ya estás en este grupo",
-    "abrirGrupo": "Abrir el grupo"
+    "abrirGrupo": "Abrir el grupo",
+    "crearCuenta": "Crear cuenta para unirme",
+    "acceder": "Iniciar sesión para unirme",
+    "demoLocal": "Los grupos creados en la demo solo están disponibles en el navegador donde se crearon."
   },
   "cuentaNueva": {
     "titulo": "Crea tu cuenta",
@@ -115,7 +119,12 @@
     "whatsapp": "Compartir por WhatsApp",
     "compartir": "Compartir",
     "despues": "Lo hago después",
-    "mensaje": "Únete a «{{grupo}}» en Dividela para dividir los gastos: {{enlace}} (código {{codigo}})"
+    "mensaje": "Únete a «{{grupo}}» en Dividela para dividir los gastos: {{enlace}} (código {{codigo}})",
+    "demoLocal": "Para probar un grupo nuevo, cambia de perfil desde Cuenta en esta misma pestaña. Los datos quedan en este navegador.",
+    "irGrupo": "Ir al grupo",
+    "copiarInvitacion": "Copiar invitación completa",
+    "invitacionCopiada": "Invitación copiada. Ya puedes pegarla.",
+    "noCopiado": "No pudimos copiarlo. Selecciona el enlace o el código para copiarlo manualmente."
   },
   "grupos": {
     "titulo": "Tus grupos",
@@ -159,7 +168,8 @@
     "salir": "Salir del grupo",
     "exportar": "Enviar gastos y saldos",
     "soloTitulo": "Por ahora solo estás tú",
-    "soloTexto": "Invita a las personas con las que compartes gastos. Cuando entren, Dividela calcula quién le debe a quién."
+    "soloTexto": "Invita a otra persona y espera a que se una. Entonces podrán dividir el primer gasto.",
+    "invitarPrimero": "Invitar a alguien"
   },
   "fila": {
     "pago": "Pagó {{nombre}}",
@@ -213,7 +223,9 @@
     "guardarCambios": "Guardar cambios",
     "editadoOk": "Cambios guardados",
     "telegramPaso1Listo": "Tu cuenta ya está conectada con @DividelaBot.",
-    "otrasFormas": "Otras formas de agregar el gasto"
+    "otrasFormas": "Otras formas de agregar el gasto",
+    "noSeGuardo": "No se guardó el gasto. Tu borrador sigue disponible.",
+    "eligeParticipantes": "Elige al menos una persona para repartir el gasto."
   },
   "categorias": {
     "comida": "Comida fuera",
@@ -252,7 +264,11 @@
     "enviado": "Listo. {{nombre}} tiene que confirmar que le llegó.",
     "montoMayor": "Le debes {{monto}}. No puedes marcar más que eso.",
     "confirmarSinReceptor": "Registrar pago",
-    "registrado": "Pago registrado"
+    "registrado": "Pago registrado",
+    "saldoCambio": "El saldo disponible cambió. Revísalo antes de registrar el pago.",
+    "sinSaldo": "No hay saldo disponible para pagar a esta persona",
+    "sinSaldoTexto": "Revisa el grupo. Puede haber un pago por confirmar o el saldo ya se cubrió.",
+    "volverGrupo": "Ir al grupo"
   },
   "pago": {
     "porConfirmar": "Por confirmar",
@@ -282,7 +298,8 @@
     "mePagaronDebe": "{{nombre}} te debe {{monto}}. Si te pagó solo una parte, cambia el monto.",
     "mePagaronMonto": "Monto que te pagó",
     "mePagaronMayor": "{{nombre}} te debe {{monto}}. No puedes marcar más que eso.",
-    "comprobanteRetirado": "El comprobante se retiró al eliminarse la cuenta. Confirma solo si recibiste el dinero."
+    "comprobanteRetirado": "El comprobante se retiró al eliminarse la cuenta. Confirma solo si recibiste el dinero.",
+    "yaResuelto": "Este pago ya fue revisado. El grupo muestra el estado actual."
   },
   "recordar": {
     "titulo": "Recordar el pago",

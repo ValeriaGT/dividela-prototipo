@@ -11,6 +11,7 @@ const html = readFileSync(index, 'utf8');
 const publicas = {
   ayuda: 'Ayuda de Dividela',
   privacidad: 'Política de privacidad de Dividela',
+  unirse: 'Invitación de Dividela',
   'eliminacion-de-cuenta': 'Eliminación de cuenta de Dividela',
 };
 
