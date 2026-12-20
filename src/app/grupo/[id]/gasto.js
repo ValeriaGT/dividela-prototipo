@@ -9,7 +9,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { volver } from '../../../logica/navegacion';
 import { useTranslation } from 'react-i18next';
 import {
-  Pantalla, BarraSuperior, Texto, Boton, CampoTexto, CampoMonto, ChipCategoria, GrupoRadios, ListaOpciones, FilaMiembro, Casilla, Seccion, Cargando, EstadoError, EstadoVacio, FuncionPremium, Ayuda, HojaInferior, SelectorMoneda, AvisoPresupuesto, HojaCategoria, useAviso, iconoCategoria, nombreCategoria, categoriasDeGrupo, s,
+  Pantalla, BarraSuperior, Texto, Boton, CampoTexto, CampoMonto, ChipCategoria, GrupoRadios, ListaOpciones, FilaMiembro, Casilla, Seccion, Cargando, EstadoError, EstadoVacio, FuncionPremium, Ayuda, HojaInferior, SelectorMoneda, AvisoPresupuesto, HojaCategoria, Icono, useAviso, iconoCategoria, nombreCategoria, categoriasDeGrupo, s,
 } from '../../../componentes';
 import { api, CODIGOS_ERROR } from '../../../servicios';
 import { EstadoBorrador, PieGuardado } from '../../../componentes/guardado';
@@ -348,7 +348,7 @@ function FormularioGasto({ id, editar, usuario }) {
           <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: color.fondoMarca }}>
             <Icono nombre="add-circle-outline" tam={22} color={color.accionPrimaria} />
           </View>
-          <View style={{ flex: 1, gap: espacio[2] }}>
+          <View style={{ flex: 1, gap: espacio[4] }}>
             <Texto variante="baseEnfasis">{t('gasto.otrasFormas')}</Texto>
             <Texto variante="pequeno" color={color.textoSecundario}>{t('gasto.otrasFormasAyuda')}</Texto>
           </View>
