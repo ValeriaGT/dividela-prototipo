@@ -31,12 +31,24 @@ export default function Grupos() {
   const { usuario } = useSesion();
   const { datos, cargando, lento, error, recargar } = useConsulta(() => gruposConBalance(usuario?.id, usuario?.moneda ?? 'INR'), [usuario?.id, usuario?.moneda]);
   const sinLeer = useSinLeer();
+  const barra = <BarraSuperior titulo={t('grupos.titulo')} principal
+    derecha={<CampanaAvisos cantidad={sinLeer} onPress={() => router.push('/notificaciones')} />} />;
+  const crear = () => router.push('/grupo/nuevo');
+  const unirme = () => router.push('/unirse');
+  if (cargando || error) return <Pantalla barra={barra}>{error ? <EstadoError error={error} onReintentar={recargar} /> : <Cargando lento={lento} />}</Pantalla>;
+  if (datos.length === 0) {
+    return (
+      <Pantalla barra={barra}>
+        <EstadoVacio ilustracion="sinGrupos" titulo={t('grupos.vacioTitulo')} texto={t('grupos.vacioTexto')}
+          accion={<View style={{ gap: espacio[8] }}>
+            <Boton texto={t('grupos.crearPrimero')} icono="add" onPress={crear} anchoCompleto />
+            <Boton texto={t('grupos.unirme')} estilo="contorno" onPress={unirme} anchoCompleto />
+          </View>} />
+      </Pantalla>
+    );
+  }
   return (
-    // Flujo I: la bandeja se abre desde la campana (con el número sin leer), arriba a la derecha.
-    <Pantalla barra={<BarraSuperior titulo={t('grupos.titulo')} principal derecha={<CampanaAvisos cantidad={sinLeer} onPress={() => router.push('/notificaciones')} />} />}>
-      {cargando && <Cargando lento={lento} />}
-      {error && <EstadoError error={error} onReintentar={recargar} />}
-      {datos?.length === 0 && <EstadoVacio ilustracion="sinGrupos" titulo={t('grupos.vacioTitulo')} texto={t('grupos.vacioTexto')} />}
+    <Pantalla barra={barra}>
       {datos?.map((g) => {
         const pendientes = Object.entries(g.porConfirmar);
         const [etq, col] = g.neto > 0 ? [t('balance.porCobrar'), color.balanceTeDeben]
@@ -64,8 +76,8 @@ export default function Grupos() {
         );
       })}
       <View style={{ flexDirection: 'row', gap: espacio[8], flexWrap: 'wrap' }}>
-        <Boton texto={t('grupos.crear')} icono="add" estilo="secundario" onPress={() => router.push('/grupo/nuevo')} style={{ flexGrow: 1 }} />
-        <Boton texto={t('grupos.unirme')} icono="keypad-outline" estilo="fantasma" onPress={() => router.push('/unirse')} style={{ flexGrow: 1 }} />
+        <Boton texto={t('grupos.crear')} icono="add" estilo="secundario" onPress={crear} style={{ flexGrow: 1 }} />
+        <Boton texto={t('grupos.unirme')} icono="keypad-outline" estilo="fantasma" onPress={unirme} style={{ flexGrow: 1 }} />
       </View>
     </Pantalla>
   );

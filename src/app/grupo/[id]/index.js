@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
   Pantalla, BarraSuperior, BotonIcono, Texto, Boton, Seccion, TarjetaBalance, TarjetaBalanceMonedas, MontosPorConfirmar, FilaGasto, FilaSaldo, TarjetaPago,
-  EstadoVacio, EstadoError, Cargando, VideoRecompensado, TarjetaPresupuesto, HojaInferior, HojaExportar, CampoMonto, useAviso, s,
+  EstadoVacio, EstadoError, Cargando, VideoRecompensado, Ayuda, TarjetaPresupuesto, HojaInferior, HojaExportar, CampoMonto, useAviso, s,
 } from '../../../componentes';
 import { api, CODIGOS_ERROR } from '../../../servicios';
 import { useMonto } from '../../../estado/moneda';
@@ -34,8 +34,9 @@ export default function Grupo() {
   const aviso = useAviso();
   const [ocupado, setOcupado] = useState(null);
   const procesandoPago = useRef(false);
-  const [mePago, setMePago] = useState(null); // { de, monto } para el diálogo «Me pagaron»
+  const [mePago, setMePago] = useState(null); // { de, moneda } para el diálogo «Me pagaron»
   const [mePagoTxt, setMePagoTxt] = useState(''); // se puede marcar un pago parcial, nunca más de lo que te debe
+  const [errorMePago, setErrorMePago] = useState(null);
   const [opciones, setOpciones] = useState(false); // flujo K: «Más opciones» → Enviar gastos y saldos / Salir del grupo
   const [exportar, setExportar] = useState(false);
   const { datos, cargando, lento, error, recargar } = useConsulta(() => cargarGrupo(id), [id]);
@@ -85,13 +86,14 @@ export default function Grupo() {
       if (ok) aviso(ok);
     } catch (e) {
       if (e.codigo === CODIGOS_ERROR.PAGO_EXCEDE_SALDO) {
-        setMePago(null);
+        if (clave === 'mp') setErrorMePago('saldar.saldoCambio');
+        else aviso(t('saldar.saldoCambio'), { tipo: 'error' });
         recargar();
-        aviso(t('saldar.saldoCambio'), { tipo: 'error' });
       } else if (e.codigo === CODIGOS_ERROR.PAGO_YA_RESUELTO) {
         recargar();
         aviso(t('pago.yaResuelto'), { tipo: 'info' });
-      } else aviso(t('comun.errorGenerico'), { tipo: 'error' });
+      } else if (clave === 'mp') setErrorMePago('guardado.noSeGuardo');
+      else aviso(t('comun.errorGenerico'), { tipo: 'error' });
     } finally {
       procesandoPago.current = false;
       setOcupado(null);
@@ -150,7 +152,7 @@ export default function Grupo() {
                 textoAccion={debes ? t('grupo.saldar') : t('grupo.recordar')}
                 onAccion={() => router.push({ pathname: `/grupo/${id}/${debes ? 'saldar' : 'recordar'}`, params })}
                 textoSecundaria={debes ? undefined : t('grupo.mePago')}
-                onSecundaria={debes ? undefined : () => { setMePagoTxt(montoATexto(restante, i18n.language)); setMePago({ de: otro, monto: restante, moneda: d.moneda }); }} />
+                onSecundaria={debes ? undefined : () => { setErrorMePago(null); setMePagoTxt(montoATexto(restante, i18n.language)); setMePago({ de: otro, moneda: d.moneda }); }} />
             );
           });
           if (!vacio && !alDia && filas.length === 0) return null;
@@ -171,24 +173,19 @@ export default function Grupo() {
             onPress={() => router.push(`/grupo/${id}/presupuesto`)} onDefinir={() => router.push(`/grupo/${id}/presupuesto-editar`)} />
         )}
 
-        {/* La lista completa con filtros se abre desde la sección de gastos. */}
-        <Seccion titulo={t('grupo.gastos')}>
-          {gastos.length === 0 && grupo.miembros.length < 2 ? (
-            // Solo estás tú: primero hay que invitar a alguien; dividir un gasto entre 1 no tiene sentido.
-            <EstadoVacio ilustracion="grupoSinGastos" titulo={t('grupo.soloTitulo')} texto={t('grupo.soloTexto')} />
-          ) : gastos.length === 0 ? (
-            <EstadoVacio ilustracion="grupoSinGastos" titulo={t('grupo.vacioTitulo')} texto={t('grupo.vacioTexto')} />
-          ) : (
-            <>
-              <View style={{ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: color.bordeSutil, gap: 1, backgroundColor: color.bordeSutil }}>
-                {gastos.slice(0, GASTOS_VISIBLES).map((g) => <FilaGasto key={g.id} gasto={g} miembros={todosLosMiembros(grupo)} usuarioId={uid}
-                  onPress={() => router.push({ pathname: `/grupo/${id}/detalle`, params: { gasto: g.id } })} />)}
-              </View>
-              <Boton texto={t('gastos.verTodos', { count: gastos.length })} estilo="contorno" icono="list-outline" anchoCompleto
-                onPress={() => router.push(`/grupo/${id}/gastos`)} />
-            </>
-          )}
-        </Seccion>
+        {!gastos.length ? (
+          <EstadoVacio ilustracion="grupoSinGastos" titulo={t(faltaInvitar ? 'grupo.soloTitulo' : 'grupo.vacioTitulo')}
+            texto={t(faltaInvitar ? 'grupo.soloTexto' : 'grupo.vacioTexto')} />
+        ) : (
+          <Seccion titulo={t('grupo.gastos')}>
+            <View style={{ borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: color.bordeSutil, gap: 1, backgroundColor: color.bordeSutil }}>
+              {gastos.slice(0, GASTOS_VISIBLES).map((g) => <FilaGasto key={g.id} gasto={g} miembros={todosLosMiembros(grupo)} usuarioId={uid}
+                onPress={() => router.push({ pathname: `/grupo/${id}/detalle`, params: { gasto: g.id } })} />)}
+            </View>
+            <Boton texto={t('gastos.verTodos', { count: gastos.length })} estilo="contorno" icono="list-outline" anchoCompleto
+              onPress={() => router.push(`/grupo/${id}/gastos`)} />
+          </Seccion>
+        )}
 
         {historialPagos.length > 0 && (
           <Seccion titulo={t('pago.confirmado')}>
@@ -216,22 +213,24 @@ export default function Grupo() {
 
       <HojaExportar visible={exportar} onCerrar={() => setExportar(false)} grupoIds={[id]} />
 
-      <Modal visible={!!mePago} transparent animationType="fade" onRequestClose={() => setMePago(null)}>
+      <Modal visible={!!mePago} transparent animationType="fade" onRequestClose={() => { if (!procesandoPago.current) setMePago(null); }}>
         <View style={{ flex: 1, backgroundColor: 'rgba(12,27,57,0.5)', justifyContent: 'center', padding: espacio[24] }}>
           {mePago && (() => {
             const fmt = (v) => (mePago.moneda ? formatearMonto(v, i18n.language, mePago.moneda) : fm(v));
-            const valor = leerMonto(mePagoTxt);
-            const error = valor <= 0 ? t('gasto.montoError') : valor > mePago.monto ? t('pago.mePagaronMayor', { nombre: nombre(mePago.de), monto: fmt(mePago.monto) }) : null;
+            const maximo = misDeudas.find((d) => d.de === mePago.de && d.para === uid && d.moneda === mePago.moneda)?.monto ?? 0;
+            const valor = /^\s*[-−]/.test(mePagoTxt) ? 0 : leerMonto(mePagoTxt);
+            const error = valor <= 0 ? t('gasto.montoError') : valor > maximo ? t('pago.mePagaronMayor', { nombre: nombre(mePago.de), monto: fmt(maximo) }) : null;
             return (
               <View style={[s.tarjeta, { maxWidth: 420, alignSelf: 'center', width: '100%', padding: espacio[24] }]}>
                 <Texto variante="h3">{t('pago.mePagaronTitulo', { nombre: nombre(mePago.de) })}</Texto>
-                <Texto variante="pequeno" color={color.textoSecundario}>{t('pago.mePagaronDebe', { nombre: nombre(mePago.de), monto: fmt(mePago.monto) })}</Texto>
-                <CampoMonto etiqueta={t('pago.mePagaronMonto')} valor={mePagoTxt} onCambio={setMePagoTxt} moneda={mePago.moneda} error={error} />
+                <Texto variante="pequeno" color={color.textoSecundario}>{t('pago.mePagaronDebe', { nombre: nombre(mePago.de), monto: fmt(maximo) })}</Texto>
+                <CampoMonto etiqueta={t('pago.mePagaronMonto')} valor={mePagoTxt} onCambio={(texto) => { if (!procesandoPago.current) { setMePagoTxt(texto); setErrorMePago(null); } }} moneda={mePago.moneda} error={error} />
                 <Texto variante="pequeno" color={color.textoSecundario}>{t('pago.mePagaronTexto')}</Texto>
-                <Boton texto={t('pago.siConfirmar')} anchoCompleto deshabilitado={!!error} cargando={ocupado === 'mp'} onPress={() => !error && accion('mp', async () => {
+                {errorMePago && <Ayuda texto={t(errorMePago)} error />}
+                <Boton texto={t(errorMePago === 'guardado.noSeGuardo' ? 'guardado.reintentar' : 'pago.siConfirmar')} anchoCompleto deshabilitado={!!error} cargando={ocupado === 'mp'} onPress={() => !error && accion('mp', async () => {
                   await api.marcarMePagaron({ grupoId: id, de: mePago.de, monto: valor, moneda: mePago.moneda }); setMePago(null);
                 }, t('pago.mePagaronOk'))} />
-                <Boton texto={t('comun.cancelar')} estilo="fantasma" anchoCompleto onPress={() => setMePago(null)} />
+                <Boton texto={t('comun.cancelar')} estilo="fantasma" anchoCompleto deshabilitado={ocupado === 'mp'} onPress={() => setMePago(null)} />
               </View>
             );
           })()}

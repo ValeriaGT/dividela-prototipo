@@ -129,9 +129,10 @@
   "grupos": {
     "titulo": "Your groups",
     "vacioTitulo": "You don't have any groups yet",
-    "vacioTexto": "Create one for your flat, your home or a trip, or join with a code.",
+    "vacioTexto": "Create a group to split expenses with someone. If you've been invited, join with the code you received.",
     "crear": "Create group",
-    "unirme": "Join with a code"
+    "unirme": "Join with a code",
+    "crearPrimero": "Create my first group"
   },
   "balance": {
     "porCobrar": "To collect",
@@ -160,7 +161,7 @@
     "mePago": "They paid me",
     "nadieDebe": "Nobody owes anybody",
     "vacioTitulo": "No expenses yet",
-    "vacioTexto": "Add the group's first expense and Dividela works out who owes whom.",
+    "vacioTexto": "Add an expense and choose who paid and who shares it. The expense and balances will appear here.",
     "vacioBoton": "Add the first expense",
     "sinConexionTitulo": "You're offline",
     "sinConexionTexto": "You're seeing the last loaded data. Check your connection to see the group's changes.",
@@ -178,7 +179,6 @@
     "recurrente": "Monthly"
   },
   "gasto": {
-    "borradorLocal": "Draft saved on this device",
     "descartarBorrador": "Discard draft",
     "descartarBorradorTitulo": "Discard this draft?",
     "descartarBorradorTexto": "Your changes to this form will be lost.",
@@ -224,7 +224,6 @@
     "editadoOk": "Changes saved",
     "telegramPaso1Listo": "Your account is already connected to @DividelaBot.",
     "otrasFormas": "Other ways to add the expense",
-    "noSeGuardo": "The expense wasn't saved. Your draft is still available.",
     "eligeParticipantes": "Select at least one person to split this expense with."
   },
   "categorias": {
@@ -1015,5 +1014,21 @@
     "contacto": "Report an issue",
     "avisoPublico": "The GitHub issue tracker is public. Keep receipts and personal data out of reports.",
     "abrir": "Open the GitHub issue tracker"
+  },
+  "guardado": {
+    "reintentar": "Retry saving",
+    "sinConexion": "Couldn't save. Check your connection and try again. Your entries are still here.",
+    "noSeGuardo": "Couldn't save. Your entries are still here. Try again.",
+    "gastoBloqueado": "This expense can no longer be edited. Your changes are still in the draft.",
+    "revisarCampos": "Check the marked fields before continuing.",
+    "guardarBorrador": "Save draft",
+    "noSeDescarto": "Couldn't discard the draft. Your changes are still in the form.",
+    "simular": "Simulate the next save failing",
+    "simulacionLista": "The next group, expense or payment save will fail once. You can retry afterwards.",
+    "borrador": {
+      "pendiente": "Saving draft…",
+      "guardado": "Draft saved on this device",
+      "enPantalla": "Your entries are still here. Keep this screen open until you can save the draft."
+    }
   }
 }

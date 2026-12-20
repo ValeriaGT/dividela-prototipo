@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Pantalla, BarraSuperior, Texto, Boton, FilaGasto, Cargando, EstadoError, BotonFiltrar, HojaFiltros, FiltrosActivos, contarFiltros, s, categoriasDeGrupo,
+  Pantalla, BarraSuperior, Texto, Boton, FilaGasto, Cargando, EstadoError, EstadoVacio, BotonFiltrar, HojaFiltros, FiltrosActivos, contarFiltros, s, categoriasDeGrupo,
 } from '../../../componentes';
 import { api } from '../../../servicios';
 import { useConsulta, useSesion } from '../../../estado/sesion';
@@ -26,13 +26,23 @@ export default function Gastos() {
   const [filtros, setFiltros] = useState(FILTROS_INICIALES);
   const [verFiltros, setVerFiltros] = useState(false);
   const { datos, cargando, lento, error, recargar } = useConsulta(() => cargar(id), [id]);
-  const pie = <Boton texto={t('nav.agregarGasto')} icono="add" anchoCompleto onPress={() => router.push(`/grupo/${id}/gasto`)} />;
   const barra = <BarraSuperior titulo={datos ? t('gastos.titulo', { grupo: datos.grupo.nombre }) : t('grupo.gastos')} onVolver={() => volver(`/grupo/${id}`)} />;
   if (cargando || error) {
     return <Pantalla barra={barra}>{cargando ? <Cargando lento={lento} /> : <EstadoError error={error} onReintentar={recargar} />}</Pantalla>;
   }
 
   const { grupo, gastos } = datos;
+  const solo = grupo.miembros.length < 2;
+  const pie = <Boton texto={t(solo ? 'grupo.invitarPrimero' : gastos.length ? 'nav.agregarGasto' : 'grupo.vacioBoton')}
+    icono={solo ? 'person-add-outline' : 'add'} anchoCompleto onPress={() => router.push(solo ? `/grupo/${id}/invitar` : `/grupo/${id}/gasto`)} />;
+  if (!gastos.length) {
+    return (
+      <Pantalla barra={barra} pie={pie}>
+        <EstadoVacio ilustracion="grupoSinGastos" titulo={t(solo ? 'grupo.soloTitulo' : 'grupo.vacioTitulo')}
+          texto={t(solo ? 'grupo.soloTexto' : 'grupo.vacioTexto')} />
+      </Pantalla>
+    );
+  }
   const visibles = filtrarGastos(gastos, filtros);
   const limpiar = () => setFiltros(FILTROS_INICIALES);
 

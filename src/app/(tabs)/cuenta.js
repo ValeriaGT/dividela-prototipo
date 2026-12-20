@@ -87,6 +87,8 @@ export default function Cuenta() {
           ))}
         </View>
         <Boton texto={t('cuenta.demoPremium')} estilo="secundario" onPress={async () => entrar(await api.demo.fijarPremium(usuario.id, !usuario.premium))} />
+        <Boton texto={t('guardado.simular')} estilo="secundario"
+          onPress={async () => { await api.demo.simularFalloGuardado(); aviso(t('guardado.simulacionLista')); }} />
         <Boton texto={t('cuenta.demoPermiso')} estilo="secundario" icono="notifications-outline" onPress={async () => { await api.demo.reiniciarPermisoAvisos(); aviso(t('comun.listo')); }} />
         <Boton texto={t('cuenta.demoBloquear')} estilo="fantasma" icono="notifications-off-outline" onPress={async () => { await api.demo.bloquearAvisos(); aviso(t('comun.listo')); }} />
         <Boton texto={t('cuenta.reiniciar')} estilo="fantasma" cargando={ocupado}

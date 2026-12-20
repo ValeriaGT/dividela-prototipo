@@ -129,9 +129,10 @@
   "grupos": {
     "titulo": "Tus grupos",
     "vacioTitulo": "Todavía no tienes grupos",
-    "vacioTexto": "Crea uno para tu piso, tu casa o un viaje, o únete con un código.",
+    "vacioTexto": "Crea un grupo para dividir gastos con alguien. Si ya te invitaron, únete con el código que recibiste.",
     "crear": "Crear grupo",
-    "unirme": "Unirme con código"
+    "unirme": "Unirme con código",
+    "crearPrimero": "Crear mi primer grupo"
   },
   "balance": {
     "porCobrar": "Por cobrar",
@@ -160,7 +161,7 @@
     "mePago": "Me pagó",
     "nadieDebe": "Nadie le debe nada a nadie",
     "vacioTitulo": "Todavía no hay gastos",
-    "vacioTexto": "Agrega el primer gasto del grupo y Dividela calcula quién le debe a quién.",
+    "vacioTexto": "Agrega un gasto y elige quién lo pagó y con quién se divide. Aquí aparecerán el movimiento y los saldos.",
     "vacioBoton": "Agregar el primer gasto",
     "sinConexionTitulo": "Sin conexión",
     "sinConexionTexto": "Ves lo último que se cargó. Revisa tu conexión para ver los cambios del grupo.",
@@ -178,7 +179,6 @@
     "recurrente": "Cada mes"
   },
   "gasto": {
-    "borradorLocal": "Borrador guardado en este dispositivo",
     "descartarBorrador": "Descartar borrador",
     "descartarBorradorTitulo": "¿Descartar el borrador?",
     "descartarBorradorTexto": "Se perderán los cambios de este formulario.",
@@ -224,7 +224,6 @@
     "editadoOk": "Cambios guardados",
     "telegramPaso1Listo": "Tu cuenta ya está conectada con @DividelaBot.",
     "otrasFormas": "Otras formas de agregar el gasto",
-    "noSeGuardo": "No se guardó el gasto. Tu borrador sigue disponible.",
     "eligeParticipantes": "Elige al menos una persona para repartir el gasto."
   },
   "categorias": {
@@ -1015,5 +1014,21 @@
     "contacto": "Reportar un problema",
     "avisoPublico": "El tablero de GitHub es público. Evita adjuntar comprobantes o incluir datos personales.",
     "abrir": "Abrir el tablero en GitHub"
+  },
+  "guardado": {
+    "reintentar": "Reintentar guardado",
+    "sinConexion": "No se pudo guardar. Revisa la conexión y vuelve a intentar. Lo que escribiste sigue aquí.",
+    "noSeGuardo": "No se pudo guardar. Lo que escribiste sigue aquí. Vuelve a intentar.",
+    "gastoBloqueado": "Este gasto ya no se puede editar. Tus cambios siguen en el borrador.",
+    "revisarCampos": "Revisa los campos señalados antes de continuar.",
+    "guardarBorrador": "Guardar borrador",
+    "noSeDescarto": "No pudimos descartar el borrador. Tus cambios siguen en el formulario.",
+    "simular": "Simular fallo del próximo guardado",
+    "simulacionLista": "El próximo intento de guardar un grupo, gasto o pago fallará una vez. Después podrás reintentar.",
+    "borrador": {
+      "pendiente": "Guardando borrador…",
+      "guardado": "Borrador guardado en este dispositivo",
+      "enPantalla": "Tus datos siguen aquí. Mantén esta pantalla abierta hasta que puedas guardar el borrador."
+    }
   }
 }

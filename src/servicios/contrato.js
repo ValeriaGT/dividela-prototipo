@@ -126,6 +126,7 @@ export const CODIGOS_ERROR = {
   REQUIERE_PREMIUM: 'REQUIERE_PREMIUM',
   RECORDATORIO_YA_ENVIADO: 'RECORDATORIO_YA_ENVIADO', // un recordatorio de cobro por persona en cada cierre (supuesto)
   SIN_CONEXION: 'SIN_CONEXION',
+  GUARDADO_NO_DISPONIBLE: 'GUARDADO_NO_DISPONIBLE',
   NO_AUTORIZADO: 'NO_AUTORIZADO',
   CREDENCIALES_INVALIDAS: 'CREDENCIALES_INVALIDAS', // correo o contraseña incorrectos (no decir cuál, por seguridad)
   CORREO_EN_USO: 'CORREO_EN_USO',
@@ -163,6 +164,8 @@ export class ErrorApi extends Error {
  * Grupos (flujo A)
  *   listarGrupos(): Promise<Grupo[]>
  *   obtenerGrupo(grupoId): Promise<Grupo>
+ *   obtenerBorradorGrupo(usuarioId): Promise<{ datos, persistido }|null>
+ *   guardarBorradorGrupo(usuarioId, borrador): Promise<void> // null descarta; crearGrupo consume su borrador
  *   crearGrupo({ nombre, tipo, moneda }): Promise<Grupo>
  *   vistaPreviaCodigo(codigo): Promise<{ grupo: {id, nombre, tipo, cantidadMiembros}, invitadoPor: string, yaEresMiembro: boolean }>  // sin cuenta; yaEresMiembro → «Abrir el grupo»
  *   unirseConCodigo(codigo): Promise<Grupo>
@@ -170,7 +173,7 @@ export class ErrorApi extends Error {
  *
  * Gastos (flujo B y C)
  *   listarGastos(grupoId): Promise<Gasto[]>                // más reciente primero
- *   obtenerBorradorGasto(usuarioId, grupoId, gastoId?): Promise<Object|null>
+ *   obtenerBorradorGasto(usuarioId, grupoId, gastoId?): Promise<{ datos, persistido }|null>
  *   guardarBorradorGasto(usuarioId, grupoId, gastoId, borrador): Promise<void> // null descarta; guardar un gasto consume su borrador
  *   agregarGasto(grupoId, datos): Promise<Gasto>           // valida SUMA_NO_COINCIDE
  *   eliminarGasto(gastoId): Promise<void>                  // usado por «Deshacer»

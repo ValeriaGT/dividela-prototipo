@@ -12,6 +12,8 @@ import {
   Pantalla, BarraSuperior, Texto, Boton, CampoTexto, CampoMonto, ChipCategoria, ListaOpciones, FilaMiembro, Casilla, Seccion, Cargando, EstadoError, EstadoVacio, FuncionPremium, Ayuda, HojaInferior, SelectorMoneda, AvisoPresupuesto, HojaCategoria, useAviso, iconoCategoria, nombreCategoria, categoriasDeGrupo, s,
 } from '../../../componentes';
 import { api, CODIGOS_ERROR } from '../../../servicios';
+import { EstadoBorrador, PieGuardado } from '../../../componentes/guardado';
+import { useGuardadoBorrador } from '../../../estado/borrador';
 import { useMonto } from '../../../estado/moneda';
 import { useConsulta, useSesion } from '../../../estado/sesion';
 import { useAvisosTelefono } from '../../../estado/avisos';
@@ -79,6 +81,13 @@ function FormularioGasto({ id, editar, usuario }) {
   const montado = useRef(false);
   const [confirmarDescarte, setConfirmarDescarte] = useState(false);
   const [intento, setIntento] = useState(false);
+  const [errorEnvio, setErrorEnvio] = useState(null);
+  const [errorBorrador, setErrorBorrador] = useState(null);
+  const [releerBorrador, setReleerBorrador] = useState(0);
+  const [descartando, setDescartando] = useState(false);
+  const { estado, guardarBorrador, restaurarEstado } = useGuardadoBorrador(
+    (borrador) => api.guardarBorradorGasto(usuario.id, id, editar, borrador),
+  );
   const [ocupado, setOcupado] = useState(false);
   const [leyendo, setLeyendo] = useState(false);
 
@@ -90,30 +99,40 @@ function FormularioGasto({ id, editar, usuario }) {
   useEffect(() => {
     if (actual.current || !grupo || (editar && !original)) return;
     let vigente = true;
-    api.obtenerBorradorGasto(usuario.id, id, editar).catch(() => null).then((borrador) => {
+    api.obtenerBorradorGasto(usuario.id, id, editar).then((borrador) => {
       if (!vigente) return;
       base.current = formularioInicial(original, grupo, i18n.language);
-      actual.current = borrador ? { ...base.current, ...borrador } : base.current;
+      actual.current = borrador ? { ...base.current, ...borrador.datos } : base.current;
       setFormulario(actual.current);
-    });
+      restaurarEstado(borrador);
+    }, (error) => { if (vigente) setErrorBorrador(error); });
     return () => { vigente = false; };
-  }, [usuario.id, id, editar, grupo, original, i18n.language]);
+  }, [usuario.id, id, editar, grupo, original, i18n.language, releerBorrador, restaurarEstado]);
 
   const cambiar = (cambios) => {
-    if (guardando.current || !montado.current) return;
+    if (guardando.current || descartando || !montado.current) return;
     const anterior = actual.current;
     const campos = typeof cambios === 'function' ? cambios(anterior) : cambios;
     const siguiente = { ...anterior, ...campos };
     actual.current = siguiente;
     setFormulario(siguiente);
-    api.guardarBorradorGasto(usuario.id, id, editar, siguiente);
+    setErrorEnvio(null);
+    guardarBorrador(siguiente);
   };
-  const descartar = () => {
+  const descartar = async () => {
+    setDescartando(true);
+    const descartado = await guardarBorrador(null);
+    if (!montado.current) return;
+    setDescartando(false);
+    setConfirmarDescarte(false);
+    if (!descartado) {
+      aviso(t('guardado.noSeDescarto'), { tipo: 'error' });
+      return;
+    }
     actual.current = base.current;
     setFormulario(base.current);
     setIntento(false);
-    setConfirmarDescarte(false);
-    api.guardarBorradorGasto(usuario.id, id, editar, null);
+    setErrorEnvio(null);
   };
 
   const { montoTxt, descripcion, categoria, monedaElegida, pagadorElegido, metodo, excluidos, valores, recurrente, desdeFoto } = formulario ?? FORMULARIO_NUEVO;
@@ -128,13 +147,15 @@ function FormularioGasto({ id, editar, usuario }) {
 
   const titulo = editar ? t('gasto.editarTitulo') : t('gasto.titulo');
   const salida = editar ? `/grupo/${id}/detalle?gasto=${editar}` : `/grupo/${id}`;
-  const barra = <BarraSuperior titulo={titulo} onVolver={() => volver(salida)} />;
+  const barra = <BarraSuperior titulo={titulo} onVolver={() => { if (!guardando.current && !descartando) volver(salida); }} />;
   if (!formulario || errorGrupo || errorOriginal) {
     return (
       <Pantalla barra={barra}>
         {errorGrupo || errorOriginal
           ? <EstadoError error={errorGrupo || errorOriginal} onReintentar={errorGrupo ? recargarGrupo : recargarOriginal} />
-          : <Cargando />}
+          : errorBorrador
+            ? <EstadoError error={errorBorrador} onReintentar={() => { setErrorBorrador(null); setReleerBorrador((v) => v + 1); }} />
+            : <Cargando />}
       </Pantalla>
     );
   }
@@ -151,7 +172,7 @@ function FormularioGasto({ id, editar, usuario }) {
   const orden = categoriasDeGrupo(grupo);
   const miMoneda = usuario.moneda ?? grupo.moneda;
   const nombre = (x) => (x === usuario.id ? t('comun.tu') : grupo.miembros.find((m) => m.id === x)?.nombre);
-  const montoValido = monto > 0 && !/^\s*[-−]/.test(montoTxt);
+  const montoValido = Number.isSafeInteger(monto) && monto > 0 && !/^\s*[-−]/.test(montoTxt);
   const errMonto = intento && !montoValido ? t('gasto.montoError') : null;
   const errDesc = intento && !descripcion.trim() ? t('gasto.descripcionError') : null;
   const fmtPct = (v) => new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 2 }).format(v / 100);
@@ -176,40 +197,50 @@ function FormularioGasto({ id, editar, usuario }) {
 
   const guardar = async () => {
     setIntento(true);
-    if (guardando.current || !montoValido || !descripcion.trim() || diferencia !== 0 || diferenciaPct || participantes.length === 0) return;
+    setErrorEnvio(null);
+    if (guardando.current || descartando || !montoValido || !descripcion.trim() || diferencia !== 0 || diferenciaPct || participantes.length === 0) return;
     guardando.current = true;
     setOcupado(true);
     try {
       const datos = { descripcion: descripcion.trim(), categoria: categoria ?? 'otro', monto, moneda, pagadoPor, metodo, partes, recurrente };
       if (editar) {
         await api.editarGasto(editar, datos);
+        if (!montado.current) return;
         aviso(t('gasto.editadoOk'));
         volver(salida);
         return;
       }
       const g = await api.agregarGasto(id, datos);
+      if (!montado.current) return;
       aviso(t('gasto.agregado', { grupo: grupo.nombre }), { accion: t('comun.deshacer'), alAccion: () => api.eliminarGasto(g.id) });
       volver(`/grupo/${id}`);
       // Flujo I: después del gasto (cuando el aviso ya tiene sentido), no al crear la cuenta. Espera un poco para no tapar «Deshacer».
       setTimeout(() => pedirAvisos('gasto'), 1500);
     } catch (e) {
+      if (!montado.current) return;
       if (e.codigo === CODIGOS_ERROR.GRUPO_SIN_COMPANIA) recargarGrupo();
-      aviso(t(e.codigo === CODIGOS_ERROR.GRUPO_SIN_COMPANIA ? 'grupo.soloTexto' : 'gasto.noSeGuardo'), { tipo: 'error' });
-    } finally { guardando.current = false; setOcupado(false); }
+      else setErrorEnvio(e.codigo === CODIGOS_ERROR.SIN_CONEXION ? 'guardado.sinConexion'
+        : e.codigo === CODIGOS_ERROR.GASTO_BLOQUEADO ? 'guardado.gastoBloqueado' : 'guardado.noSeGuardo');
+    } finally {
+      guardando.current = false;
+      if (montado.current) setOcupado(false);
+    }
   };
 
   return (
     <Pantalla barra={barra}
-      pie={<Boton texto={editar ? t('gasto.guardarCambios') : t('gasto.guardar')} onPress={guardar} cargando={ocupado} anchoCompleto />}>
+      pie={<PieGuardado texto={t(editar ? 'gasto.guardarCambios' : 'gasto.guardar')} onPress={guardar} ocupado={ocupado}
+        mensaje={errorEnvio ? t(errorEnvio) : intento && (errMonto || errDesc || errSuma || !participantes.length) ? t('guardado.revisarCampos') : null}
+        reintentar={!!errorEnvio && errorEnvio !== 'guardado.gastoBloqueado'} />}>
       {formulario !== base.current && (
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espacio[4] }}>
-          <Texto variante="pequeno" color={color.textoSecundario} style={{ flexGrow: 1 }}>{t('gasto.borradorLocal')}</Texto>
+          <EstadoBorrador estado={estado} ocupado={ocupado || descartando} onGuardar={() => guardarBorrador(actual.current)} />
           <Boton texto={t('gasto.descartarBorrador')} estilo="fantasma" deshabilitado={ocupado || leyendo} onPress={() => setConfirmarDescarte(true)} />
         </View>
       )}
       <HojaInferior visible={confirmarDescarte} onCerrar={() => setConfirmarDescarte(false)} titulo={t('gasto.descartarBorradorTitulo')} rol="dialog"
         pie={<>
-          <Boton texto={t('gasto.descartarBorrador')} estilo="peligro" anchoCompleto onPress={descartar} />
+          <Boton texto={t('gasto.descartarBorrador')} estilo="peligro" anchoCompleto cargando={descartando} onPress={descartar} />
           <Boton texto={t('comun.cancelar')} estilo="fantasma" anchoCompleto onPress={() => setConfirmarDescarte(false)} />
         </>}>
         <Texto>{t('gasto.descartarBorradorTexto')}</Texto>

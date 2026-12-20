@@ -23,6 +23,8 @@ const ALFABETO_CODIGO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0/O, 1/I/L
 let db = null;
 let escritura = Promise.resolve();
 const oyentes = new Set();
+const fallosDemo = new Set();
+const borradoresSinPersistir = new WeakSet();
 
 async function cargar() {
   if (db) return db;
@@ -36,21 +38,78 @@ async function cargar() {
   if (!db.avisos) db.avisos = { permisos: { u_bruno: { permiso: 'concedido' }, u_chetan: { permiso: 'concedido' } }, preferencias: {}, leidos: {}, leidosAntesDe: new Date(Date.now() - 2 * 86400000).toISOString() };
   return db;
 }
+function enCola(fn) {
+  const operacion = escritura.then(fn);
+  escritura = operacion.catch(() => { /* un fallo no bloquea el siguiente intento */ });
+  return operacion;
+}
+
 async function guardar(notificar = true, { exigirPersistencia = false } = {}) {
-  // En orden: un borrador que se escribió antes de guardar un gasto no puede reaparecer después.
-  const copia = JSON.stringify(db);
-  const operacion = escritura.then(() => AsyncStorage.setItem(CLAVE, copia));
-  escritura = operacion.catch(() => { /* otras pantallas pueden seguir en memoria */ });
-  await (exigirPersistencia ? operacion : escritura);
+  // Tomar el estado en el turno de escritura incluye cualquier formulario guardado en un turno anterior.
+  const operacion = enCola(() => AsyncStorage.setItem(CLAVE, JSON.stringify(db)));
+  if (exigirPersistencia) await operacion;
+  else await operacion.catch(() => { /* otras pantallas pueden seguir en memoria */ });
   if (notificar) oyentes.forEach((fn) => fn());
 }
 
-function quitarBorrador(usuarioId, grupoId, gastoId) {
-  const borradores = db.borradoresGasto?.[usuarioId]?.[grupoId];
+/** El formulario solo se confirma cuando se pudo escribir. «aplicar» actualiza el borrador y el dato en un solo paso. */
+async function guardarFormulario(preparar, { simular = true } = {}) {
+  const usuarioId = yo().id;
+  await esperar();
+  return enCola(async () => {
+    const u = yo();
+    if (u.id !== usuarioId) throw new ErrorApi(CODIGOS_ERROR.NO_AUTORIZADO);
+    const { aplicar, resultado } = preparar(u);
+    if (simular && fallosDemo.delete(usuarioId)) throw new ErrorApi(CODIGOS_ERROR.SIN_CONEXION);
+    const vigente = db;
+    const copia = { ...vigente };
+    aplicar(copia);
+    try {
+      await AsyncStorage.setItem(CLAVE, JSON.stringify(copia));
+    } catch {
+      throw new ErrorApi(CODIGOS_ERROR.GUARDADO_NO_DISPONIBLE);
+    }
+    if (db === vigente) {
+      aplicar(vigente);
+      oyentes.forEach((fn) => fn());
+    }
+    return resultado;
+  });
+}
+
+function estadoBorrador(datos) {
+  return datos ? { datos, persistido: !borradoresSinPersistir.has(datos) } : null;
+}
+
+async function persistirBorrador(borrador, anterior, leer, poner) {
+  if (borrador) borradoresSinPersistir.add(borrador);
+  poner(borrador);
+  try {
+    await guardar(false, { exigirPersistencia: true });
+    if (borrador) borradoresSinPersistir.delete(borrador);
+  } catch (error) {
+    if (!borrador && anterior && !leer()) poner(anterior);
+    throw error;
+  }
+}
+
+const borradorGasto = (estado, usuarioId, grupoId, gastoId) => estado.borradoresGasto?.[usuarioId]?.[grupoId]?.[gastoId ?? 'nuevo'];
+
+function ponerBorradorGasto(estado, usuarioId, grupoId, gastoId, borrador) {
   const clave = gastoId ?? 'nuevo';
-  if (!borradores?.[clave]) return false;
-  delete borradores[clave];
-  return true;
+  const anteriores = estado.borradoresGasto ?? {};
+  const deLaPersona = anteriores[usuarioId] ?? {};
+  const delGrupo = { ...deLaPersona[grupoId] };
+  if (borrador) delGrupo[clave] = borrador;
+  else delete delGrupo[clave];
+  estado.borradoresGasto = { ...anteriores, [usuarioId]: { ...deLaPersona, [grupoId]: delGrupo } };
+}
+
+function ponerBorradorGrupo(estado, usuarioId, borrador) {
+  const borradores = { ...estado.borradoresGrupo };
+  if (borrador) borradores[usuarioId] = borrador;
+  else delete borradores[usuarioId];
+  estado.borradoresGrupo = borradores;
 }
 function yo() {
   const usuario = db.usuarios[db.sesion];
@@ -144,6 +203,16 @@ function pagoPendienteDelGrupo(pagoId, actor, estado) {
   grupoDeMiembro(p.grupoId);
   if (p.estado !== 'por_confirmar' && p.estado !== estado) throw new ErrorApi(CODIGOS_ERROR.PAGO_YA_RESUELTO);
   return p;
+}
+async function resolverPago(pagoId, estadoFinal) {
+  await cargar();
+  return guardarFormulario(() => {
+    const p = pagoPendienteDelGrupo(pagoId, 'para', estadoFinal);
+    const resuelto = p.estado === estadoFinal ? p : { ...p, estado: estadoFinal, resueltoEn: ahora() };
+    return { resultado: { ...resuelto }, aplicar: (estado) => {
+      if (resuelto !== p) estado.pagos = estado.pagos.map((pago) => pago.id === pagoId ? resuelto : pago);
+    } };
+  }, { simular: false });
 }
 /** Nombre de categoría propia: obligatorio y sin repetir dentro del grupo (sin distinguir mayúsculas). */
 function validarCategoria(g, nombre, exceptoId) {
@@ -274,14 +343,31 @@ export const apiSimulada = {
     await cargar(); await esperar(150);
     return verGrupo(grupoDeMiembro(grupoId));
   },
+  async obtenerBorradorGrupo(usuarioId) {
+    await cargar();
+    if (yo().id !== usuarioId) throw new ErrorApi(CODIGOS_ERROR.NO_AUTORIZADO);
+    return estadoBorrador(db.borradoresGrupo?.[usuarioId]);
+  },
+  async guardarBorradorGrupo(usuarioId, borrador) {
+    await cargar();
+    if (yo().id !== usuarioId) throw new ErrorApi(CODIGOS_ERROR.NO_AUTORIZADO);
+    const leer = () => db.borradoresGrupo?.[usuarioId];
+    await persistirBorrador(borrador, leer(), leer, (datos) => ponerBorradorGrupo(db, usuarioId, datos));
+  },
   async crearGrupo({ nombre, tipo, moneda }) {
-    await cargar(); await esperar(); const u = yo();
-    let codigo;
-    do { codigo = Array.from({ length: 6 }, () => ALFABETO_CODIGO[Math.floor(Math.random() * ALFABETO_CODIGO.length)]).join(''); }
-    while (Object.values(db.grupos).some((g) => g.codigo === codigo));
-    const g = { id: id('g'), nombre: nombre.trim(), tipo, moneda: moneda ?? u.moneda ?? 'INR', miembrosIds: [u.id], codigo, creadoPor: u.id, creadoEn: ahora() };
-    db.grupos[g.id] = g; await guardar();
-    return verGrupo(g);
+    await cargar();
+    return guardarFormulario((u) => {
+      if (!nombre.trim()) throw new ErrorApi(CODIGOS_ERROR.DATOS_INVALIDOS);
+      let codigo;
+      do { codigo = Array.from({ length: 6 }, () => ALFABETO_CODIGO[Math.floor(Math.random() * ALFABETO_CODIGO.length)]).join(''); }
+      while (Object.values(db.grupos).some((g) => g.codigo === codigo));
+      const g = { id: id('g'), nombre: nombre.trim(), tipo, moneda: moneda ?? u.moneda ?? 'INR', miembrosIds: [u.id], codigo, creadoPor: u.id, creadoEn: ahora() };
+      const borrador = db.borradoresGrupo?.[u.id];
+      return { resultado: verGrupo(g), aplicar: (estado) => {
+        estado.grupos = { ...estado.grupos, [g.id]: g };
+        if (borrador && estado.borradoresGrupo?.[u.id] === borrador) ponerBorradorGrupo(estado, u.id, null);
+      } };
+    });
   },
   async vistaPreviaCodigo(codigo) {
     await cargar(); await esperar();
@@ -314,38 +400,36 @@ export const apiSimulada = {
   },
   async obtenerBorradorGasto(usuarioId, grupoId, gastoId) {
     await cargar();
-    if (db.sesion !== usuarioId) return null;
+    if (yo().id !== usuarioId) throw new ErrorApi(CODIGOS_ERROR.NO_AUTORIZADO);
     grupoDeMiembro(grupoId);
-    return db.borradoresGasto?.[usuarioId]?.[grupoId]?.[gastoId ?? 'nuevo'] ?? null;
+    return estadoBorrador(borradorGasto(db, usuarioId, grupoId, gastoId));
   },
   async guardarBorradorGasto(usuarioId, grupoId, gastoId, borrador) {
     await cargar();
-    if (db.sesion !== usuarioId || !db.grupos[grupoId]?.miembrosIds.includes(usuarioId)) return;
-    if (borrador) {
-      db.borradoresGasto ??= {};
-      db.borradoresGasto[usuarioId] ??= {};
-      db.borradoresGasto[usuarioId][grupoId] ??= {};
-      db.borradoresGasto[usuarioId][grupoId][gastoId ?? 'nuevo'] = borrador;
-    } else if (!quitarBorrador(usuarioId, grupoId, gastoId)) {
-      return;
-    }
-    await guardar(false);
+    if (yo().id !== usuarioId) throw new ErrorApi(CODIGOS_ERROR.NO_AUTORIZADO);
+    grupoDeMiembro(grupoId);
+    const leer = () => borradorGasto(db, usuarioId, grupoId, gastoId);
+    await persistirBorrador(borrador, leer(), leer, (datos) => ponerBorradorGasto(db, usuarioId, grupoId, gastoId, datos));
   },
   async agregarGasto(grupoId, datos) {
-    await cargar(); await esperar(); const u = yo(); const g = grupoDeMiembro(grupoId);
-    if (g.miembrosIds.length < 2) throw new ErrorApi(CODIGOS_ERROR.GRUPO_SIN_COMPANIA);
-    const partes = Object.entries(datos.partes);
-    if (!datos.descripcion?.trim() || !Number.isSafeInteger(datos.monto) || datos.monto <= 0 ||
-      !g.miembrosIds.includes(datos.pagadoPor) || partes.some(([miembro, parte]) => !g.miembrosIds.includes(miembro) || !Number.isSafeInteger(parte) || parte < 0)) {
-      throw new ErrorApi(CODIGOS_ERROR.DATOS_INVALIDOS);
-    }
-    if (partes.reduce((suma, [, parte]) => suma + parte, 0) !== datos.monto) throw new ErrorApi(CODIGOS_ERROR.SUMA_NO_COINCIDE);
-    // El backend guarda el cambio del día junto al gasto: así la unificación usa el cambio de cuando se agregó.
-    const gasto = { id: id('x'), grupoId, fecha: ahora(), creadoPor: u.id, recurrente: false, moneda: g.moneda, ...datos, cambio: cambioDelDia() };
-    db.gastos.push(gasto);
-    quitarBorrador(u.id, grupoId);
-    await guardar();
-    return { ...gasto };
+    await cargar();
+    return guardarFormulario((u) => {
+      const g = grupoDeMiembro(grupoId);
+      if (g.miembrosIds.length < 2) throw new ErrorApi(CODIGOS_ERROR.GRUPO_SIN_COMPANIA);
+      const partes = Object.entries(datos.partes);
+      if (!datos.descripcion?.trim() || !Number.isSafeInteger(datos.monto) || datos.monto <= 0 ||
+        !g.miembrosIds.includes(datos.pagadoPor) || partes.some(([miembro, parte]) => !g.miembrosIds.includes(miembro) || !Number.isSafeInteger(parte) || parte < 0)) {
+        throw new ErrorApi(CODIGOS_ERROR.DATOS_INVALIDOS);
+      }
+      if (partes.reduce((suma, [, parte]) => suma + parte, 0) !== datos.monto) throw new ErrorApi(CODIGOS_ERROR.SUMA_NO_COINCIDE);
+      // El backend guarda el cambio del día junto al gasto: así la unificación usa el cambio de cuando se agregó.
+      const gasto = { id: id('x'), grupoId, fecha: ahora(), creadoPor: u.id, recurrente: false, moneda: g.moneda, ...datos, cambio: cambioDelDia() };
+      const borrador = borradorGasto(db, u.id, grupoId);
+      return { resultado: { ...gasto }, aplicar: (estado) => {
+        estado.gastos = [...estado.gastos, gasto];
+        if (borrador && borradorGasto(estado, u.id, grupoId) === borrador) ponerBorradorGasto(estado, u.id, grupoId, null, null);
+      } };
+    });
   },
   /** Solo para «Deshacer» justo después de agregarlo: lo quita sin dejar rastro. Para borrar un gasto guardado, borrarGasto. */
   async eliminarGasto(gastoId) {
@@ -362,22 +446,24 @@ export const apiSimulada = {
     return { ...x, historial: [...(x.historial ?? [])] };
   },
   async editarGasto(gastoId, datos) {
-    await cargar(); await esperar(); const u = yo();
-    const x = gastoEditable(gastoId);
-    const suma = Object.values(datos.partes).reduce((a, b) => a + b, 0);
-    if (suma !== datos.monto) throw new ErrorApi(CODIGOS_ERROR.SUMA_NO_COINCIDE);
-    const campos = camposCambiados(x, datos, db.grupos[x.grupoId].moneda);
-    const quitoBorrador = quitarBorrador(u.id, x.grupoId, gastoId);
-    if (campos.length === 0) {
-      if (quitoBorrador) await guardar(false);
-      return { ...x };
-    }
-    // El cambio del día se queda el de cuando se agregó el gasto (flujo G).
-    Object.assign(x, { descripcion: datos.descripcion, categoria: datos.categoria, monto: datos.monto, moneda: datos.moneda,
-      pagadoPor: datos.pagadoPor, metodo: datos.metodo, partes: datos.partes, recurrente: !!datos.recurrente });
-    x.historial = [...(x.historial ?? []), { por: u.id, fecha: ahora(), campos }];
-    await guardar();
-    return { ...x };
+    await cargar();
+    return guardarFormulario((u) => {
+      const x = gastoEditable(gastoId);
+      const suma = Object.values(datos.partes).reduce((a, b) => a + b, 0);
+      if (suma !== datos.monto) throw new ErrorApi(CODIGOS_ERROR.SUMA_NO_COINCIDE);
+      const campos = camposCambiados(x, datos, db.grupos[x.grupoId].moneda);
+      const borrador = borradorGasto(db, u.id, x.grupoId, gastoId);
+      // El cambio del día se conserva; los nuevos datos se publican juntos con su historial.
+      const editado = campos.length ? {
+        ...x, descripcion: datos.descripcion, categoria: datos.categoria, monto: datos.monto, moneda: datos.moneda,
+        pagadoPor: datos.pagadoPor, metodo: datos.metodo, partes: datos.partes, recurrente: !!datos.recurrente,
+        historial: [...(x.historial ?? []), { por: u.id, fecha: ahora(), campos }],
+      } : x;
+      return { resultado: { ...editado }, aplicar: (estado) => {
+        if (campos.length) estado.gastos = estado.gastos.map((g) => g.id === x.id ? editado : g);
+        if (borrador && borradorGasto(estado, u.id, x.grupoId, gastoId) === borrador) ponerBorradorGasto(estado, u.id, x.grupoId, gastoId, null);
+      } };
+    });
   },
   /** No desaparece: queda marcado como borrado (quién y cuándo), sale del balance y se avisa a quienes participaban. */
   async borrarGasto(gastoId) {
@@ -426,6 +512,8 @@ export const apiSimulada = {
     }
     quitarCodigosTelegram(u.id);
     if (db.borradoresGasto) delete db.borradoresGasto[u.id];
+    if (db.borradoresGrupo) delete db.borradoresGrupo[u.id];
+    fallosDemo.delete(u.id);
     delete db.avisos.permisos[u.id]; delete db.avisos.preferencias[u.id]; delete db.avisos.leidos[u.id];
     db.usuarios[u.id] = { id: u.id, eliminado: true };
     db.sesion = null;
@@ -454,40 +542,36 @@ export const apiSimulada = {
     return saldoParaPago(grupoDeMiembro(grupoId), yo().id, para, moneda);
   },
   async registrarPago({ grupoId, para, monto, metodo, comprobanteUri, moneda }) {
-    await cargar(); await esperar(); const u = yo(); const grupo = grupoDeMiembro(grupoId);
-    if (metodo !== 'transferencia' && metodo !== 'efectivo') throw new ErrorApi(CODIGOS_ERROR.DATOS_INVALIDOS);
-    if (metodo === 'transferencia' && !comprobanteUri) throw new ErrorApi(CODIGOS_ERROR.FALTA_COMPROBANTE);
-    const saldo = validarMontoPago(grupo, u.id, para, monto, moneda);
-    // Si quien cobra ya salió del grupo no puede confirmar: el pago cuenta como hecho y queda el comprobante. [SUPUESTO]
-    const salio = !db.grupos[grupoId].miembrosIds.includes(para);
-    const p = { id: id('p'), grupoId, de: u.id, para, monto, moneda: saldo.esMultimoneda ? saldo.moneda : null, metodo,
-      comprobanteUri: metodo === 'transferencia' ? comprobanteUri : null,
-      estado: salio ? 'confirmado' : 'por_confirmar', marcadoPor: 'pagador', creadoEn: ahora(), recordatorios: [],
-      ...(salio ? { resueltoEn: ahora(), sinConfirmar: true } : {}) };
-    db.pagos.push(p); await guardar();
-    return { ...p };
+    await cargar();
+    return guardarFormulario((u) => {
+      const grupo = grupoDeMiembro(grupoId);
+      if (metodo !== 'transferencia' && metodo !== 'efectivo') throw new ErrorApi(CODIGOS_ERROR.DATOS_INVALIDOS);
+      if (metodo === 'transferencia' && !comprobanteUri) throw new ErrorApi(CODIGOS_ERROR.FALTA_COMPROBANTE);
+      const saldo = validarMontoPago(grupo, u.id, para, monto, moneda);
+      // Si la persona salió del grupo no puede confirmar el pago.
+      const salio = !grupo.miembrosIds.includes(para);
+      const p = { id: id('p'), grupoId, de: u.id, para, monto, moneda: saldo.esMultimoneda ? saldo.moneda : null, metodo,
+        comprobanteUri: metodo === 'transferencia' ? comprobanteUri : null, estado: salio ? 'confirmado' : 'por_confirmar',
+        marcadoPor: 'pagador', creadoEn: ahora(), recordatorios: [],
+        ...(salio ? { resueltoEn: ahora(), sinConfirmar: true } : {}) };
+      return { resultado: { ...p }, aplicar: (estado) => { estado.pagos = [...estado.pagos, p]; } };
+    });
   },
   async marcarMePagaron({ grupoId, de, monto, moneda }) {
-    await cargar(); await esperar(); const u = yo(); const grupo = grupoDeMiembro(grupoId);
-    const saldo = validarMontoPago(grupo, de, u.id, monto, moneda);
-    const p = { id: id('p'), grupoId, de, para: u.id, monto, moneda: saldo.esMultimoneda ? saldo.moneda : null, metodo: 'efectivo', comprobanteUri: null,
-      estado: 'confirmado', marcadoPor: 'receptor', creadoEn: ahora(), resueltoEn: ahora(), recordatorios: [] };
-    db.pagos.push(p); await guardar();
-    return { ...p };
+    await cargar();
+    return guardarFormulario((u) => {
+      const saldo = validarMontoPago(grupoDeMiembro(grupoId), de, u.id, monto, moneda);
+      const p = { id: id('p'), grupoId, de, para: u.id, monto, moneda: saldo.esMultimoneda ? saldo.moneda : null,
+        metodo: 'efectivo', comprobanteUri: null, estado: 'confirmado', marcadoPor: 'receptor',
+        creadoEn: ahora(), resueltoEn: ahora(), recordatorios: [] };
+      return { resultado: { ...p }, aplicar: (estado) => { estado.pagos = [...estado.pagos, p]; } };
+    }, { simular: false });
   },
   async confirmarPago(pagoId) {
-    await cargar(); await esperar();
-    const p = pagoPendienteDelGrupo(pagoId, 'para', 'confirmado');
-    if (p.estado === 'confirmado') return { ...p };
-    p.estado = 'confirmado'; p.resueltoEn = ahora(); await guardar();
-    return { ...p };
+    return resolverPago(pagoId, 'confirmado');
   },
   async rechazarPago(pagoId) {
-    await cargar(); await esperar();
-    const p = pagoPendienteDelGrupo(pagoId, 'para', 'rechazado');
-    if (p.estado === 'rechazado') return { ...p };
-    p.estado = 'rechazado'; p.resueltoEn = ahora(); await guardar();
-    return { ...p };
+    return resolverPago(pagoId, 'rechazado');
   },
   async recordarConfirmacion(pagoId) {
     await cargar(); await esperar();
@@ -659,7 +743,8 @@ export const apiSimulada = {
     },
     /** Flujo O: simula «/unlink» en el bot (en la app original se desvincula desde Telegram). */
     async simularDesvincularTelegram() { await cargar(); const u = yo(); delete u.telegram; await guardar(); return { ...u }; },
-    async reiniciar() { db = crearSemilla(); db.sesion = 'u_ana'; await guardar(); },
+    async simularFalloGuardado() { await cargar(); fallosDemo.add(yo().id); },
+    async reiniciar() { fallosDemo.clear(); db = crearSemilla(); db.sesion = 'u_ana'; await guardar(); },
     /** Vuelve el permiso de avisos de la persona en sesión a «sin preguntar», para probar otra vez la hoja. */
     async reiniciarPermisoAvisos() { await cargar(); const u = yo(); db.avisos.permisos[u.id] = { permiso: 'sin_preguntar' }; await guardar(); },
     /** Simula que el teléfono tiene los avisos bloqueados (la persona los apagó en Ajustes de Android). */

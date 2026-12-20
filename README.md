@@ -28,6 +28,7 @@ No usa claves ni servicios externos. Los datos viven en memoria y en AsyncStorag
 
 - **Ver la app como…**: cambia entre Ana (es), Bruno (en) y Chetan (hi, Premium) para ver los dos lados de un pago y los tres idiomas.
 - **Activar o quitar Premium**: muestra las funciones con y sin candado.
+- **Simular fallo del próximo guardado**: hace que falle una vez el siguiente guardado de grupo, gasto o pago. Reintenta desde el formulario para comprobar que no se pierden los campos ni se crea un duplicado.
 - **Reiniciar datos de prueba**: vuelve a la semilla (`src/servicios/mock/semilla.js`).
 
 Para abrir una invitación de ejemplo, usa [Piso Koramangala](https://valeriagt.github.io/dividela-prototipo/unirse/?codigo=K7P4QX) o escribe `K7P4QX`. Para probar un grupo nuevo entre dos personas, usa dos perfiles de prueba en el mismo navegador con **Cuenta → Ver la app como…**. El estado del grupo se conserva localmente.

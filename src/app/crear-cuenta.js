@@ -38,7 +38,7 @@ export default function CrearCuenta() {
   const despues = (u) => {
     entrar(u);
     if (codigo) router.replace(rutaInvitacion(codigo));
-    else router.replace('/grupo/nuevo');
+    else router.replace('/grupos');
   };
   const crear = async () => {
     setIntento(true); setEnUso(false);
