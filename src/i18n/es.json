@@ -125,6 +125,9 @@
     "unirme": "Unirme con código"
   },
   "balance": {
+    "porCobrar": "Por cobrar",
+    "porPagar": "Por pagar",
+    "sinSaldoDisponible": "Sin saldo por cobrar o pagar",
     "teDeben": "Te deben",
     "debes": "Debes",
     "alDia": "Estás al día",
@@ -166,6 +169,12 @@
     "recurrente": "Cada mes"
   },
   "gasto": {
+    "borradorLocal": "Borrador guardado en este dispositivo",
+    "descartarBorrador": "Descartar borrador",
+    "descartarBorradorTitulo": "¿Descartar el borrador?",
+    "descartarBorradorTexto": "Se perderán los cambios de este formulario.",
+    "porcentajeFalta": "Asignaste {{asignado}}. Falta {{diferencia}} ({{monto}}).",
+    "porcentajeSobra": "Asignaste {{asignado}}. Sobra {{diferencia}} ({{monto}}).",
     "titulo": "Agregar gasto",
     "monto": "Monto",
     "montoAyuda": "Pagó {{nombre}} · se divide entre {{n}}",

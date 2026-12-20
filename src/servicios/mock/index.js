@@ -20,6 +20,7 @@ const ahora = () => new Date().toISOString();
 const ALFABETO_CODIGO = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sin 0/O, 1/I/L
 
 let db = null;
+let escritura = Promise.resolve();
 const oyentes = new Set();
 
 async function cargar() {
@@ -34,9 +35,20 @@ async function cargar() {
   if (!db.avisos) db.avisos = { permisos: { u_bruno: { permiso: 'concedido' }, u_chetan: { permiso: 'concedido' } }, preferencias: {}, leidos: {}, leidosAntesDe: new Date(Date.now() - 2 * 86400000).toISOString() };
   return db;
 }
-async function guardar() {
-  try { await AsyncStorage.setItem(CLAVE, JSON.stringify(db)); } catch { /* sin persistencia en este entorno */ }
-  oyentes.forEach((fn) => fn());
+async function guardar(notificar = true) {
+  // En orden: un borrador que se escribió antes de guardar un gasto no puede reaparecer después.
+  const copia = JSON.stringify(db);
+  escritura = escritura.then(() => AsyncStorage.setItem(CLAVE, copia)).catch(() => { /* sin persistencia en este entorno */ });
+  await escritura;
+  if (notificar) oyentes.forEach((fn) => fn());
+}
+
+function quitarBorrador(usuarioId, grupoId, gastoId) {
+  const borradores = db.borradoresGasto?.[usuarioId]?.[grupoId];
+  const clave = gastoId ?? 'nuevo';
+  if (!borradores?.[clave]) return false;
+  delete borradores[clave];
+  return true;
 }
 function yo() {
   if (!db.sesion) throw new ErrorApi(CODIGOS_ERROR.NO_AUTORIZADO);
@@ -72,6 +84,7 @@ function pendientesEnGrupo(g, usuarioId) {
 function sacarDelGrupo(g, usuarioId) {
   db.pagos.filter((p) => p.grupoId === g.id && p.para === usuarioId && p.estado === 'por_confirmar')
     .forEach((p) => Object.assign(p, { estado: 'confirmado', resueltoEn: ahora(), sinConfirmar: true }));
+  delete db.borradoresGasto?.[usuarioId]?.[g.id];
   g.miembrosIds = g.miembrosIds.filter((x) => x !== usuarioId);
   g.exMiembrosIds = [...new Set([...(g.exMiembrosIds ?? []), usuarioId])];
   if (g.miembrosIds.length === 0) delete db.grupos[g.id];
@@ -279,6 +292,25 @@ export const apiSimulada = {
     await cargar(); await esperar(); grupoDeMiembro(grupoId);
     return db.gastos.filter((x) => x.grupoId === grupoId && !x.borrado).sort((a, b) => b.fecha.localeCompare(a.fecha)).map((x) => ({ ...x }));
   },
+  async obtenerBorradorGasto(usuarioId, grupoId, gastoId) {
+    await cargar();
+    if (db.sesion !== usuarioId) return null;
+    grupoDeMiembro(grupoId);
+    return db.borradoresGasto?.[usuarioId]?.[grupoId]?.[gastoId ?? 'nuevo'] ?? null;
+  },
+  async guardarBorradorGasto(usuarioId, grupoId, gastoId, borrador) {
+    await cargar();
+    if (db.sesion !== usuarioId || !db.grupos[grupoId]?.miembrosIds.includes(usuarioId)) return;
+    if (borrador) {
+      db.borradoresGasto ??= {};
+      db.borradoresGasto[usuarioId] ??= {};
+      db.borradoresGasto[usuarioId][grupoId] ??= {};
+      db.borradoresGasto[usuarioId][grupoId][gastoId ?? 'nuevo'] = borrador;
+    } else if (!quitarBorrador(usuarioId, grupoId, gastoId)) {
+      return;
+    }
+    await guardar(false);
+  },
   async agregarGasto(grupoId, datos) {
     await cargar(); await esperar(); const u = yo(); grupoDeMiembro(grupoId);
     const suma = Object.values(datos.partes).reduce((a, b) => a + b, 0);
@@ -286,7 +318,9 @@ export const apiSimulada = {
     const g = db.grupos[grupoId];
     // El backend guarda el cambio del día junto al gasto: así la unificación usa el cambio de cuando se agregó.
     const gasto = { id: id('x'), grupoId, fecha: ahora(), creadoPor: u.id, recurrente: false, moneda: g.moneda, ...datos, cambio: cambioDelDia() };
-    db.gastos.push(gasto); await guardar();
+    db.gastos.push(gasto);
+    quitarBorrador(u.id, grupoId);
+    await guardar();
     return { ...gasto };
   },
   /** Solo para «Deshacer» justo después de agregarlo: lo quita sin dejar rastro. Para borrar un gasto guardado, borrarGasto. */
@@ -309,7 +343,11 @@ export const apiSimulada = {
     const suma = Object.values(datos.partes).reduce((a, b) => a + b, 0);
     if (suma !== datos.monto) throw new ErrorApi(CODIGOS_ERROR.SUMA_NO_COINCIDE);
     const campos = camposCambiados(x, datos, db.grupos[x.grupoId].moneda);
-    if (campos.length === 0) return { ...x };
+    const quitoBorrador = quitarBorrador(u.id, x.grupoId, gastoId);
+    if (campos.length === 0) {
+      if (quitoBorrador) await guardar(false);
+      return { ...x };
+    }
     // El cambio del día se queda el de cuando se agregó el gasto (flujo G).
     Object.assign(x, { descripcion: datos.descripcion, categoria: datos.categoria, monto: datos.monto, moneda: datos.moneda,
       pagadoPor: datos.pagadoPor, metodo: datos.metodo, partes: datos.partes, recurrente: !!datos.recurrente });
@@ -353,6 +391,7 @@ export const apiSimulada = {
     grupos.forEach((g) => sacarDelGrupo(g, u.id));
     if (u.correo) delete db.credenciales[u.correo];
     Object.assign(u, { eliminado: true, eliminadoEn: ahora(), nombre: null, correo: null, celular: null, premium: false, telegram: null, tema: null });
+    delete db.borradoresGasto?.[u.id];
     delete db.avisos.permisos[u.id]; delete db.avisos.preferencias[u.id]; delete db.avisos.leidos[u.id];
     db.sesion = null; await guardar();
   },

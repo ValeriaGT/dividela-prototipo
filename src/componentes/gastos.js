@@ -63,7 +63,7 @@ export function CampoMonto({ valor, onCambio, ayuda, error, etiqueta, moneda, on
           </Pressable>
         ) : <Texto variante="montoGrande" color={color.textoSecundario}>{simbolo}</Texto>}
         <TextInput value={valor} onChangeText={onCambio} keyboardType="decimal-pad" inputMode="decimal" placeholder="0"
-          accessibilityLabel={etiqueta} placeholderTextColor={color.textoDeshabilitado}
+          accessibilityLabel={etiqueta} placeholderTextColor={color.textoMarcador}
           onFocus={() => setFoco(true)} onBlur={() => setFoco(false)}
           style={[estiloTexto('montoGrande'), { flex: 1, color: color.textoPrincipal, minWidth: 0 }, Platform.OS === 'web' && { outlineStyle: 'none' }]} />
       </View>
@@ -74,7 +74,25 @@ export function CampoMonto({ valor, onCambio, ayuda, error, etiqueta, moneda, on
 
 // ---------- Tarjeta de balance: Te deben / Debes / Al día (flecha + texto, no solo color).
 // Tarjeta centrada: antetítulo «TU BALANCE», monto grande, píldora con el estado y acción de contorno debajo.
-export function TarjetaBalance({ neto, detalle, porConfirmar = 0, accion }) {
+export function MontosPorConfirmar({ porMoneda = {} }) {
+  const { t, i18n } = useTranslation();
+  const pendientes = Object.entries(porMoneda);
+  if (!pendientes.length) return null;
+  return (
+    <View style={{ gap: espacio[4], borderRadius: radio.m, backgroundColor: color.balancePorConfirmarFondo, padding: espacio[12] }}>
+      {pendientes.map(([moneda, monto]) => (
+        <View key={moneda} style={s.fila4}>
+          <Icono nombre="time-outline" tam={16} color={color.balancePorConfirmar} />
+          <Texto variante="pequeno" color={color.balancePorConfirmar} style={{ flexShrink: 1 }}>
+            {t('balance.porConfirmar', { monto: formatearMonto(monto, i18n.language, moneda) })}
+          </Texto>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export function TarjetaBalance({ neto, detalle, porConfirmar = {}, accion }) {
   const { t, i18n } = useTranslation();
   const { fm } = useMonto();
   const estado = neto > 0 ? 'teDeben' : neto < 0 ? 'debes' : 'alDia';
@@ -83,25 +101,22 @@ export function TarjetaBalance({ neto, detalle, porConfirmar = 0, accion }) {
     debes: ['arrow-up', color.balanceDebes, color.balanceDebesFondo, color.balanceDebes],
     alDia: ['checkmark', color.textoSecundario, color.bordeSutil, color.textoPrincipal],
   }[estado];
+  const etiqueta = t(neto > 0 ? 'balance.porCobrar' : neto < 0 ? 'balance.porPagar'
+    : Object.keys(porConfirmar).length ? 'balance.sinSaldoDisponible' : 'balance.alDiaPildora');
   // El espaciado entre letras se ve mal en devanagari: solo en es/en.
   const antetitulo = i18n.language === 'hi' ? {} : { letterSpacing: 1.2, textTransform: 'uppercase' };
   return (
     <View style={{ backgroundColor: color.fondoSutil, borderRadius: radio.l, paddingVertical: espacio[24], paddingHorizontal: espacio[16], gap: espacio[12], alignItems: 'center' }}>
       <Texto variante="etiqueta" color={color.textoSecundario} style={antetitulo}>{t('balance.titulo')}</Texto>
-      <Texto variante="montoGrande" color={cfg[3]} style={{ textAlign: 'center' }} accessibilityLabel={`${t(`balance.${estado}`)} ${fm(Math.abs(neto))}`}>
+      <Texto variante="montoGrande" color={cfg[3]} style={{ textAlign: 'center' }} accessibilityLabel={`${etiqueta} ${fm(Math.abs(neto))}`}>
         {fm(Math.abs(neto))}
       </Texto>
       <View style={[s.insignia, { alignSelf: 'center', gap: espacio[8], paddingVertical: 6, paddingHorizontal: espacio[16], backgroundColor: cfg[2] }]}>
         <Icono nombre={cfg[0]} tam={18} color={cfg[1]} />
-        <Texto variante="baseEnfasis" color={estado === 'alDia' ? color.textoPrincipal : cfg[1]}>{t(`balance.${estado}Pildora`)}</Texto>
+        <Texto variante="baseEnfasis" color={estado === 'alDia' ? color.textoPrincipal : cfg[1]}>{etiqueta}</Texto>
       </View>
       {!!detalle && <Texto variante="pequeno" color={color.textoSecundario} style={{ textAlign: 'center' }}>{detalle}</Texto>}
-      {porConfirmar > 0 && (
-        <View style={s.fila4}>
-          <Icono nombre="time-outline" tam={16} color={color.balancePorConfirmar} />
-          <Texto variante="pequeno" color={color.balancePorConfirmar}>{t('balance.porConfirmar', { monto: fm(porConfirmar) })}</Texto>
-        </View>
-      )}
+      <MontosPorConfirmar porMoneda={porConfirmar} />
       {!!accion && <View style={{ alignSelf: 'stretch', marginTop: espacio[4] }}>{accion}</View>}
     </View>
   );

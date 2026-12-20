@@ -7,7 +7,7 @@
  * @param {'iguales'|'montos'|'porcentaje'} metodo
  * @param {string[]} participantes  ids de usuario
  * @param {Object<string, number>} valores  montos (unidades menores) o porcentajes (0–100) por id
- * @returns {{ partes: Object<string, number>, diferencia: number }}  diferencia ≠ 0 → la suma no coincide
+ * @returns {{ partes: Object<string, number>, diferencia: number, diferenciaPct?: number }}
  */
 export function repartir(total, metodo, participantes, valores = {}) {
   const partes = {};
@@ -23,18 +23,21 @@ export function repartir(total, metodo, participantes, valores = {}) {
     for (const id of participantes) { partes[id] = Math.round(valores[id] ?? 0); suma += partes[id]; }
     return { partes, diferencia: total - suma };
   }
-  // porcentaje
-  let sumaPct = 0;
-  for (const id of participantes) sumaPct += Number(valores[id] ?? 0);
-  if (Math.abs(sumaPct - 100) > 0.001) {
-    for (const id of participantes) partes[id] = Math.round((total * (valores[id] ?? 0)) / 100);
-    return { partes, diferencia: Math.round((total * (100 - sumaPct)) / 100) };
+  // Validar el porcentaje aunque el monto faltante redondee a cero.
+  const porcentajes = participantes.map((id) => Number(valores[id] ?? 0));
+  const sumaPct = porcentajes.reduce((suma, valor) => suma + valor, 0);
+  const diferenciaPct = 100 - sumaPct;
+  if (Math.abs(diferenciaPct) > 0.001) {
+    participantes.forEach((id, i) => { partes[id] = Math.round(total * porcentajes[i] / 100); });
+    return { partes, diferencia: Math.round(total * diferenciaPct / 100), diferenciaPct };
   }
-  let asignado = 0;
-  participantes.forEach((id, i) => {
-    partes[id] = i === participantes.length - 1 ? total - asignado : Math.round((total * valores[id]) / 100);
-    asignado += partes[id];
-  });
+  // Dar los centavos sobrantes a las fracciones mayores evita que alguna parte quede negativa.
+  const exactas = porcentajes.map((pct) => total * pct / sumaPct);
+  const redondeadas = exactas.map(Math.floor);
+  const porResto = exactas.map((monto, i) => ({ i, resto: monto - redondeadas[i] })).sort((a, b) => b.resto - a.resto);
+  const faltan = total - redondeadas.reduce((suma, monto) => suma + monto, 0);
+  porResto.slice(0, faltan).forEach(({ i }) => { redondeadas[i] += 1; });
+  participantes.forEach((id, i) => { partes[id] = redondeadas[i]; });
   return { partes, diferencia: 0 };
 }
 
@@ -72,7 +75,35 @@ export function deudasSimplificadas(neto) {
   return deudas;
 }
 
-/** Lo que una gasto significa para una persona: +le deben, −debe, null si no participa ni pagó. */
+/** Saldo sobre el que se puede actuar. Un pago pendiente solo reserva la deuda del mismo par y moneda. */
+export function deudasDisponibles(deudas, pagos, monedaGrupo) {
+  const porConfirmar = new Map();
+  const clave = ({ de, para, moneda }) => JSON.stringify([de, para, moneda ?? monedaGrupo]);
+  for (const pago of pagos) {
+    if (pago.estado !== 'por_confirmar') continue;
+    const k = clave(pago);
+    porConfirmar.set(k, (porConfirmar.get(k) ?? 0) + pago.monto);
+  }
+  return deudas.map((deuda) => ({
+    ...deuda, monto: Math.max(0, deuda.monto - (porConfirmar.get(clave(deuda)) ?? 0)),
+  })).filter(({ monto }) => monto > 0);
+}
+
+export function saldoDeDeudas(deudas, usuarioId) {
+  return deudas.reduce((total, { de, para, monto }) => total + (para === usuarioId ? monto : de === usuarioId ? -monto : 0), 0);
+}
+
+export function pagosPorConfirmarPorMoneda(pagos, usuarioId, monedaGrupo) {
+  const montos = {};
+  for (const pago of pagos) {
+    if (pago.estado !== 'por_confirmar' || (pago.de !== usuarioId && pago.para !== usuarioId)) continue;
+    const moneda = pago.moneda ?? monedaGrupo;
+    montos[moneda] = (montos[moneda] ?? 0) + pago.monto;
+  }
+  return montos;
+}
+
+/** Lo que un gasto significa para una persona: +le deben, −debe, null si no participa ni pagó. */
 export function efectoGastoPara(gasto, usuarioId) {
   const parte = gasto.partes[usuarioId] ?? 0;
   if (gasto.pagadoPor === usuarioId) return gasto.monto - parte;

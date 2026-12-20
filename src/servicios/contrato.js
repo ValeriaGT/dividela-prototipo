@@ -167,6 +167,8 @@ export class ErrorApi extends Error {
  *
  * Gastos (flujo B y C)
  *   listarGastos(grupoId): Promise<Gasto[]>                // más reciente primero
+ *   obtenerBorradorGasto(usuarioId, grupoId, gastoId?): Promise<Object|null>
+ *   guardarBorradorGasto(usuarioId, grupoId, gastoId, borrador): Promise<void> // null descarta; guardar un gasto consume su borrador
  *   agregarGasto(grupoId, datos): Promise<Gasto>           // valida SUMA_NO_COINCIDE
  *   eliminarGasto(gastoId): Promise<void>                  // usado por «Deshacer»
  *   leerRecibo(uri): Promise<{monto, descripcion, categoria, fecha}>  // Premium (OCR)

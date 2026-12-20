@@ -4,13 +4,13 @@ import { View, Modal } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
-  Pantalla, BarraSuperior, BotonIcono, Texto, Boton, Seccion, TarjetaBalance, TarjetaBalanceMonedas, FilaGasto, FilaSaldo, TarjetaPago,
+  Pantalla, BarraSuperior, BotonIcono, Texto, Boton, Seccion, TarjetaBalance, TarjetaBalanceMonedas, MontosPorConfirmar, FilaGasto, FilaSaldo, TarjetaPago,
   EstadoVacio, EstadoError, Cargando, VideoRecompensado, TarjetaPresupuesto, HojaInferior, HojaExportar, CampoMonto, useAviso, s,
 } from '../../../componentes';
 import { api } from '../../../servicios';
 import { useMonto } from '../../../estado/moneda';
 import { useConsulta, useSesion } from '../../../estado/sesion';
-import { saldosNetos, deudasSimplificadas } from '../../../logica/balances';
+import { saldosNetos, deudasSimplificadas, deudasDisponibles, saldoDeDeudas, pagosPorConfirmarPorMoneda } from '../../../logica/balances';
 import { nombreMes, formatearMonto, etiquetaMoneda, leerMonto, montoATexto } from '../../../logica/formato';
 import { esMultimoneda, gastosPorUnificar, balancePorMoneda, totalAproximado, deudasUnificadasRestantes } from '../../../logica/cambio';
 import { progresoPresupuesto } from '../../../logica/presupuesto';
@@ -68,10 +68,9 @@ export default function Grupo() {
   const miPorMoneda = balancePorMoneda(porUnificar, uid, grupo.moneda);
   const neto = saldosNetos(grupo.miembros, gastos, pagos);
   const deudas = multi ? deudasUnificadasRestantes(unificaciones, pagos) : deudasSimplificadas(neto);
-  const pendientes = pagos.filter((p) => p.estado === 'por_confirmar');
-  const pendienteEntre = (de, para) => pendientes.filter((p) => p.de === de && p.para === para).reduce((a, p) => a + p.monto, 0);
-  const porConfirmarMio = pendientes.filter((p) => p.de === uid || p.para === uid).reduce((a, p) => a + p.monto, 0);
-  const misDeudas = deudas.filter((d) => d.de === uid || d.para === uid);
+  const porConfirmarMio = pagosPorConfirmarPorMoneda(pagos, uid, grupo.moneda);
+  const disponibles = deudasDisponibles(deudas, pagos, grupo.moneda);
+  const misDeudas = disponibles.filter((d) => d.de === uid || d.para === uid);
   const pagosMios = pagos.filter((p) => (p.de === uid || p.para === uid) && (p.estado === 'por_confirmar' || (p.estado === 'rechazado' && p.de === uid)));
   const historialPagos = pagos.filter((p) => p.estado === 'confirmado').slice(0, 5);
 
@@ -85,7 +84,7 @@ export default function Grupo() {
       {/* «Agregar gasto» fijo abajo: barra blanca con el botón azul de lado a lado (no flota sobre la lista). */}
       <Pantalla barra={barra} pie={<Boton texto={t('nav.agregarGasto')} icono="add" anchoCompleto onPress={() => router.push(`/grupo/${id}/gasto`)} />}>
         {!multi && (
-          <TarjetaBalance neto={neto[uid] ?? 0} porConfirmar={porConfirmarMio}
+          <TarjetaBalance neto={saldoDeDeudas(misDeudas, uid)} porConfirmar={porConfirmarMio}
             accion={gastos.length > 0 && <Boton texto={t('balance.verHistorial')} estilo="contorno" icono="list-outline" anchoCompleto onPress={() => router.push(`/grupo/${id}/gastos`)} />} />
         )}
         {multi && porUnificar.length > 0 && (
@@ -103,6 +102,7 @@ export default function Grupo() {
 
         {pagosMios.length > 0 && (
           <Seccion titulo={t('grupo.pagos')}>
+            {multi && <MontosPorConfirmar porMoneda={porConfirmarMio} />}
             {pagosMios.map((p) => (
               <TarjetaPago key={p.id} pago={p} usuarioId={uid} nombre={nombre} ocupado={ocupado === p.id}
                 acciones={{
@@ -117,14 +117,13 @@ export default function Grupo() {
 
         {/* «Saldos» solo aparece si hay algo que mostrar debajo (pedido de Valeria): si todo está «por confirmar», ya se ve en Pagos. */}
         {(() => {
-          const vacio = deudas.length === 0 && gastos.length > 0 && !(multi && porUnificar.length > 0);
-          const alDia = deudas.length > 0 && misDeudas.length === 0;
+          const tengoPendientes = Object.keys(porConfirmarMio).length > 0;
+          const vacio = !tengoPendientes && deudas.length === 0 && gastos.length > 0 && !(multi && porUnificar.length > 0);
+          const alDia = !tengoPendientes && deudas.length > 0 && misDeudas.length === 0;
           const filas = misDeudas.map((d) => {
             const debes = d.de === uid;
             const otro = debes ? d.para : d.de;
-            const restante = multi ? Math.max(0, d.monto - d.porConfirmar)
-              : Math.max(0, d.monto - (debes ? pendienteEntre(uid, otro) : pendienteEntre(otro, uid)));
-            if (restante === 0) return null; // ya está todo «por confirmar»: se ve en Pagos
+            const restante = d.monto;
             const params = { para: otro, monto: String(restante), ...(multi ? { moneda: d.moneda } : {}) };
             return (
               <FilaSaldo key={`${d.de}-${d.para}-${d.moneda ?? ''}`} nombre={nombre(otro)} monto={restante} moneda={d.moneda} debes={debes}
@@ -134,7 +133,7 @@ export default function Grupo() {
                 textoSecundaria={debes ? undefined : t('grupo.mePago')}
                 onSecundaria={debes ? undefined : () => { setMePagoTxt(montoATexto(restante, i18n.language)); setMePago({ de: otro, monto: restante, moneda: d.moneda }); }} />
             );
-          }).filter(Boolean);
+          });
           if (!vacio && !alDia && filas.length === 0) return null;
           return (
             <Seccion titulo={multi ? t('viaje.unificados') : t('grupo.saldos')}>

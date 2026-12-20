@@ -126,6 +126,9 @@
     "unirme": "कोड से जुड़ें"
   },
   "balance": {
+    "porCobrar": "लेना बाकी",
+    "porPagar": "देना बाकी",
+    "sinSaldoDisponible": "लेने या देने के लिए कोई राशि बाकी नहीं",
     "teDeben": "आपको मिलना है",
     "debes": "आपको देना है",
     "alDia": "सब हिसाब बराबर है",
@@ -167,6 +170,12 @@
     "recurrente": "हर महीने"
   },
   "gasto": {
+    "borradorLocal": "ड्राफ़्ट इस डिवाइस पर सेव है",
+    "descartarBorrador": "ड्राफ़्ट हटाएँ",
+    "descartarBorradorTitulo": "क्या ड्राफ़्ट हटाएँ?",
+    "descartarBorradorTexto": "इस फ़ॉर्म में किए गए बदलाव मिट जाएँगे।",
+    "porcentajeFalta": "आपने {{asignado}} बाँटा है। {{diferencia}} ({{monto}}) बाकी है।",
+    "porcentajeSobra": "आपने {{asignado}} बाँटा है। {{diferencia}} ({{monto}}) कम करें।",
     "titulo": "खर्च जोड़ें",
     "monto": "रकम",
     "montoAyuda": "{{nombre}} ने भरा · {{n}} में बँटेगा",

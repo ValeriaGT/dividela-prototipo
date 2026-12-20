@@ -125,6 +125,9 @@
     "unirme": "Join with a code"
   },
   "balance": {
+    "porCobrar": "To collect",
+    "porPagar": "To pay",
+    "sinSaldoDisponible": "Nothing to collect or pay",
     "teDeben": "You're owed",
     "debes": "You owe",
     "alDia": "You're all settled",
@@ -166,6 +169,12 @@
     "recurrente": "Monthly"
   },
   "gasto": {
+    "borradorLocal": "Draft saved on this device",
+    "descartarBorrador": "Discard draft",
+    "descartarBorradorTitulo": "Discard this draft?",
+    "descartarBorradorTexto": "Your changes to this form will be lost.",
+    "porcentajeFalta": "You assigned {{asignado}}. {{diferencia}} ({{monto}}) remains.",
+    "porcentajeSobra": "You assigned {{asignado}}. Remove {{diferencia}} ({{monto}}).",
     "titulo": "Add expense",
     "monto": "Amount",
     "montoAyuda": "{{nombre}} paid · split between {{n}}",

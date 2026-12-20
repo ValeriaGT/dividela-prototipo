@@ -78,7 +78,7 @@ export function CampanaAvisos({ cantidad = 0, onPress }) {
       {cantidad > 0 && (
         <View style={{ position: 'absolute', top: 6, right: 4, minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9,
           backgroundColor: color.estadoError, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: color.fondoBase }}>
-          <Texto variante="leyenda" color={color.textoSobreColor} style={{ fontSize: 11, lineHeight: 13 }}>{txt}</Texto>
+          <Texto variante="leyenda" color={color.textoSobreError} style={{ fontSize: 11, lineHeight: 13 }}>{txt}</Texto>
         </View>
       )}
     </Pressable>
