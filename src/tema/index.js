@@ -1,5 +1,6 @@
 // Tema de Dividela: convierte tokens.json (exportado del Figma) en un objeto listo para StyleSheet.
 // Uso: import { color, espacio, radio, estiloTexto } from '../tema';
+import { Platform } from 'react-native';
 import tokens from './tokens.json';
 
 const p = tokens.primitivos;
@@ -56,6 +57,8 @@ const familias = {
 };
 const montos = { '600': 'Barlow_600SemiBold', '700': 'Barlow_700Bold' };
 
+export const medidaTexto = (px) => Platform.OS === 'web' ? `${px / 16}rem` : px;
+
 export function estiloTexto(variante, idioma = 'es') {
   const t = tokens.texto[variante] ?? tokens.texto.base;
   const escritura = idioma === 'hi' ? 'devanagari' : 'latino';
@@ -63,8 +66,8 @@ export function estiloTexto(variante, idioma = 'es') {
   const factor = escritura === 'devanagari' && t.familia !== 'montos' ? 1.2 : 1;
   return {
     fontFamily,
-    fontSize: t.tamaño,
-    lineHeight: Math.round(t.interlineado * factor),
+    fontSize: medidaTexto(t.tamaño),
+    lineHeight: medidaTexto(Math.round(t.interlineado * factor)),
     letterSpacing: t.espaciado ?? 0,
   };
 }

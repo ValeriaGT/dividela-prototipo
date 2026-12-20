@@ -56,29 +56,32 @@ export function SubirComprobante({ uri, onCambio, error }) {
 }
 
 // ---------- Visor del comprobante: enlace de texto centrado, debajo de los botones de la tarjeta (sin ícono).
-function VerComprobante({ pago }) {
+function VerComprobante({ pago, contexto }) {
   const { t } = useTranslation();
   const [abierto, setAbierto] = useState(false);
   if (!pago.comprobanteUri && !pago.comprobanteDemo) return null;
   return (
     <>
       <Pressable onPress={() => setAbierto(true)} accessibilityRole="button"
+        accessibilityLabel={t('pago.accionConContexto', { accion: t('pago.verComprobante'), ...contexto })}
         style={({ focused, pressed }) => [{ alignSelf: 'center', alignItems: 'center', justifyContent: 'center', minHeight: 48, paddingHorizontal: espacio[16],
           borderRadius: radio.m, backgroundColor: pressed ? color.fondoSutil : 'transparent' }, focused && s.foco]}>
         <Texto variante="etiqueta" color={color.textoEnlace}>{t('pago.verComprobante')}</Texto>
       </Pressable>
-      <Modal visible={abierto} transparent animationType="fade" onRequestClose={() => setAbierto(false)}>
-        <Pressable onPress={() => setAbierto(false)} style={{ flex: 1, backgroundColor: 'rgba(12,27,57,0.85)', alignItems: 'center', justifyContent: 'center', padding: espacio[24] }}>
+      <Modal visible={abierto} transparent animationType="fade" onRequestClose={() => setAbierto(false)} accessibilityLabel={t('pago.verComprobante')}>
+        <View accessibilityViewIsModal
+          style={{ flex: 1, backgroundColor: 'rgba(12,27,57,0.85)', alignItems: 'center', justifyContent: 'center', padding: espacio[24], gap: espacio[16] }}>
           {pago.comprobanteUri ? (
-            <Image source={{ uri: pago.comprobanteUri }} resizeMode="contain" style={{ width: '100%', height: '80%' }} />
+            <Image source={{ uri: pago.comprobanteUri }} resizeMode="contain" accessibilityLabel={t('saldar.comprobante')}
+              style={{ width: '100%', flex: 1, maxHeight: '75%' }} />
           ) : (
-            <View style={[s.tarjeta, { width: 260, alignItems: 'center' }]}>
+            <View style={[s.tarjeta, { width: '100%', maxWidth: 320, alignItems: 'center' }]}>
               <Icono nombre="receipt-outline" tam={48} color={color.textoSecundario} />
-              <Texto variante="pequeno" color={color.textoSecundario} style={{ textAlign: 'center' }}>Comprobante de prueba (UPI · ₹5,000)</Texto>
+              <Texto variante="pequeno" color={color.textoSecundario} style={{ textAlign: 'center' }}>{t('pago.comprobanteDemo', { monto: contexto.monto })}</Texto>
             </View>
           )}
-          <Texto variante="boton" color={color.textoSobreColor} style={{ marginTop: espacio[16] }}>{t('resumen.cerrar')}</Texto>
-        </Pressable>
+          <Boton texto={t('comun.cerrar')} estilo="secundario" onPress={() => setAbierto(false)} style={{ alignSelf: 'center' }} />
+        </View>
       </Modal>
     </>
   );
@@ -92,6 +95,7 @@ export function TarjetaPago({ pago, usuarioId, nombre, acciones = {}, ocupado, o
   const { fm } = useMonto(pago.moneda ?? undefined);
   const monto = fm(pago.monto);
   const n = (uid) => nombre(uid);
+  const contexto = { monto, nombre: n(soyPagador ? pago.para : pago.de) };
   const recordado = pago.recordatorios?.length > 0;
 
   // Frase según quién mira: «Le pagaste a X» / «X te pagó» / «X le pagó a Y».
@@ -111,8 +115,8 @@ export function TarjetaPago({ pago, usuarioId, nombre, acciones = {}, ocupado, o
     colMonto = color.balanceTeDeben;
     if (acciones.confirmar && acciones.rechazar) botones = (
       <>
-        <Boton texto={t('pago.siConfirmar')} onPress={acciones.confirmar} cargando={ocupado} anchoCompleto />
-        <Boton texto={t('pago.noLlego')} estilo="peligro" onPress={acciones.rechazar} deshabilitado={ocupado} anchoCompleto />
+        <Boton texto={t('pago.siConfirmar')} accessibilityLabel={t('pago.accionConContexto', { accion: t('pago.siConfirmar'), ...contexto })} onPress={acciones.confirmar} cargando={ocupado} anchoCompleto />
+        <Boton texto={t('pago.noLlego')} accessibilityLabel={t('pago.accionConContexto', { accion: t('pago.noLlego'), ...contexto })} estilo="peligro" onPress={acciones.rechazar} deshabilitado={ocupado} anchoCompleto />
       </>
     );
   } else if (pago.estado === 'confirmado') {
@@ -136,7 +140,7 @@ export function TarjetaPago({ pago, usuarioId, nombre, acciones = {}, ocupado, o
       {botones ?? (pago.estado !== 'confirmado' && !!onAbrirGrupo
         ? <Boton texto={t('saldar.volverGrupo')} estilo="contorno" onPress={onAbrirGrupo} anchoCompleto />
         : null)}
-      <VerComprobante pago={pago} />
+      <VerComprobante pago={pago} contexto={contexto} />
     </View>
   );
 }

@@ -5,7 +5,7 @@ import { View, Pressable, TextInput, Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { color, espacio, radio, estiloTexto } from '../tema';
 import { PAISES, nombrePais, bandera, soloDigitos } from '../logica/paises';
-import { Texto, Icono, Ayuda, CampoTexto, s } from './base';
+import { Texto, Icono, Ayuda, CampoTexto, GrupoRadios, Radio, s } from './base';
 import { HojaInferior } from './sistema';
 
 const normalizar = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -17,26 +17,29 @@ function HojaPaises({ visible, valor, onElegir, onCerrar }) {
   const [primero, ...resto] = PAISES;
   const orden = [primero, ...resto.sort((a, b) => nombrePais(a, i18n.language).localeCompare(nombrePais(b, i18n.language), i18n.language))];
   const lista = orden.filter((p) => !q || normalizar(nombrePais(p, i18n.language)).includes(q) || normalizar(p.nombre).includes(q) || p.codigo.startsWith(q));
+  const haySeleccion = lista.some((p) => p.iso === valor);
   return (
-    <HojaInferior visible={visible} onCerrar={onCerrar} titulo={t('cuentaNueva.paisTitulo')} rol="radiogroup">
+    <HojaInferior visible={visible} onCerrar={onCerrar} titulo={t('cuentaNueva.paisTitulo')}>
       <CampoTexto etiqueta={t('cuentaNueva.paisBuscar')} etiquetaOculta icono="search" value={busca} onChangeText={setBusca} autoCorrect={false} />
       <View style={{ height: espacio[8] }} />
       {lista.length === 0 && <Texto color={color.textoSecundario} style={{ padding: espacio[16] }}>{t('cuentaNueva.paisSinResultados')}</Texto>}
-      {lista.map((p) => {
-        const sel = p.iso === valor;
-        const nombre = nombrePais(p, i18n.language);
-        return (
-          <Pressable key={p.iso} onPress={() => { onElegir(p.iso); setBusca(''); }} accessibilityRole="radio" accessibilityState={{ selected: sel }}
-            accessibilityLabel={`${nombre}, +${p.codigo}`}
-            style={({ focused, pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: espacio[12], minHeight: 52, paddingHorizontal: espacio[12],
-              borderRadius: radio.m, backgroundColor: sel ? color.accionSecundaria : pressed ? color.fondoSutil : 'transparent' }, focused && s.foco]}>
-            <Texto style={{ fontSize: 22, lineHeight: 28 }}>{bandera(p.iso)}</Texto>
-            <Texto style={{ flex: 1 }} color={sel ? color.accionSecundariaTexto : color.textoPrincipal}>{nombre}</Texto>
-            <Texto variante="etiqueta" color={sel ? color.accionSecundariaTexto : color.textoSecundario}>+{p.codigo}</Texto>
-            {sel && <Icono nombre="checkmark" tam={20} color={color.accionSecundariaTexto} />}
-          </Pressable>
-        );
-      })}
+      <GrupoRadios etiqueta={t('cuentaNueva.paisTitulo')} seleccionarConFlechas={false}>
+        {lista.map((p, i) => {
+          const sel = p.iso === valor;
+          const nombre = nombrePais(p, i18n.language);
+          return (
+            <Radio key={p.iso} onPress={() => { onElegir(p.iso); setBusca(''); }} seleccionado={sel} primero={i === 0 && !haySeleccion}
+              accessibilityLabel={`${nombre}, +${p.codigo}`}
+              style={({ focused, pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: espacio[12], minHeight: 52, paddingHorizontal: espacio[12],
+                borderRadius: radio.m, backgroundColor: sel ? color.accionSecundaria : pressed ? color.fondoSutil : 'transparent' }, focused && s.foco]}>
+              <Texto style={{ fontSize: 22, lineHeight: 28 }}>{bandera(p.iso)}</Texto>
+              <Texto style={{ flex: 1 }} color={sel ? color.accionSecundariaTexto : color.textoPrincipal}>{nombre}</Texto>
+              <Texto variante="etiqueta" color={sel ? color.accionSecundariaTexto : color.textoSecundario}>+{p.codigo}</Texto>
+              {sel && <Icono nombre="checkmark" tam={20} color={color.accionSecundariaTexto} />}
+            </Radio>
+          );
+        })}
+      </GrupoRadios>
     </HojaInferior>
   );
 }

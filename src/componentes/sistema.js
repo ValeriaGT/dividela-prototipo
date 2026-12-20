@@ -6,26 +6,26 @@ import { Ilustracion, ilustracionDeError } from '../ilustraciones';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { color, espacio, radio, degradado, areaTactil, estiloTexto } from '../tema';
-import { Texto, Icono, Boton, Ayuda, s } from './base';
+import { Texto, Icono, Boton, Ayuda, GrupoRadios, Radio, s } from './base';
 
 // ---------- Barra superior: Principal / Con regreso. Botones de ícono de 48 dp.
 export function BarraSuperior({ titulo, onVolver, derecha, principal }) {
   const { t } = useTranslation();
   return (
-    <View style={{ minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingLeft: onVolver ? espacio[4] : espacio[16], paddingRight: espacio[4], gap: espacio[4], backgroundColor: color.fondoBase }}>
+    <View style={{ minHeight: 64, paddingVertical: espacio[8], flexDirection: 'row', alignItems: 'center', paddingLeft: onVolver ? espacio[4] : espacio[16], paddingRight: espacio[4], gap: espacio[4], backgroundColor: color.fondoBase }}>
       {onVolver && (
-        <Pressable onPress={onVolver} accessibilityRole="button" accessibilityLabel={t('comun.volver')} style={s.tactil}>
+        <Pressable onPress={onVolver} accessibilityRole="button" accessibilityLabel={t('comun.volver')} style={({ focused }) => [s.tactil, focused && [s.foco, { outlineOffset: -3 }]]}>
           <Icono nombre="arrow-back" />
         </Pressable>
       )}
-      <Texto variante={principal ? 'h2' : 'h3'} numberOfLines={1} style={{ flex: 1 }} accessibilityRole="header">{titulo}</Texto>
+      <Texto variante={principal ? 'h2' : 'h3'} style={{ flex: 1, minWidth: 0 }} accessibilityRole="header">{titulo}</Texto>
       {derecha}
     </View>
   );
 }
 export function BotonIcono({ icono, onPress, etiqueta, colorIcono }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={etiqueta} style={s.tactil}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={etiqueta} style={({ focused }) => [s.tactil, focused && [s.foco, { outlineOffset: -3 }]]}>
       <Icono nombre={icono} color={colorIcono} />
     </Pressable>
   );
@@ -293,20 +293,24 @@ export { areaTactil };
 // ---------- Hoja inferior: se abre desde abajo, se cierra tocando afuera. Con scroll si el contenido es largo.
 export function HojaInferior({ visible, onCerrar, titulo, rol, children, pie }) {
   const insets = useSafeAreaInsets();
+  const { t } = useTranslation();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCerrar}>
-      <Pressable onPress={onCerrar} accessibilityLabel={titulo} style={{ flex: 1, backgroundColor: 'rgba(12,27,57,0.5)', justifyContent: 'flex-end', alignItems: 'center' }}>
-        {/* Pressable vacío: un toque dentro de la hoja no la cierra. */}
-        <Pressable onPress={() => {}} accessibilityRole={rol} accessibilityLabel={titulo}
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCerrar} accessibilityLabel={titulo}>
+      <View style={{ flex: 1, backgroundColor: 'rgba(12,27,57,0.5)', justifyContent: 'flex-end', alignItems: 'center' }}>
+        <Pressable onPress={onCerrar} accessible={false} focusable={false} tabIndex={-1} aria-hidden
+          importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }} />
+        <View role={Platform.OS !== 'web' && rol === 'alertdialog' ? 'alertdialog' : undefined} accessibilityViewIsModal
           style={{ width: '100%', maxWidth: 480, maxHeight: '85%', backgroundColor: color.fondoSuperficie, borderTopLeftRadius: radio.l, borderTopRightRadius: radio.l,
             paddingTop: espacio[16], paddingBottom: insets.bottom }}>
           <View style={{ alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: color.bordeSutil, marginBottom: espacio[8] }} />
-          <Texto variante="h3" style={{ marginBottom: espacio[8], paddingHorizontal: espacio[32] }}>{titulo}</Texto>
+          <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: espacio[16], paddingRight: espacio[8], marginBottom: espacio[8] }}>
+            <Texto variante="h3" accessibilityRole="header" style={{ flex: 1 }}>{titulo}</Texto>
+            {!pie && <BotonIcono icono="close" etiqueta={t('comun.cerrar')} onPress={onCerrar} />}
+          </View>
           <ScrollView contentContainerStyle={{ paddingHorizontal: espacio[16], paddingBottom: espacio[16], gap: espacio[4] }}>{children}</ScrollView>
-          {/* Pie fijo (botones): siempre a la vista aunque el contenido tenga scroll. */}
           {pie && <View style={{ paddingHorizontal: espacio[16], paddingTop: espacio[12], paddingBottom: espacio[16], gap: espacio[8], borderTopWidth: 1, borderTopColor: color.bordeSutil }}>{pie}</View>}
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
@@ -327,18 +331,20 @@ export function SelectorIdioma({ valor, opciones, onCambio, titulo }) {
         <Texto variante="etiqueta" color={color.textoSecundario}>{actual?.etiqueta}</Texto>
         <Icono nombre="chevron-down" tam={14} color={color.textoSecundario} />
       </Pressable>
-      <HojaInferior visible={abierto} onCerrar={() => setAbierto(false)} titulo={titulo} rol="radiogroup">
-            {opciones.map((o) => {
-              const sel = o.valor === valor;
-              return (
-                <Pressable key={o.valor} onPress={() => elegir(o.valor)} accessibilityRole="radio" accessibilityState={{ selected: sel }}
-                  style={({ focused, pressed }) => [{ flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: espacio[16], borderRadius: radio.m,
-                    backgroundColor: sel ? color.fondoMarca : pressed ? color.fondoSutil : 'transparent' }, focused && s.foco]}>
-                  <Texto variante={sel ? 'boton' : 'base'} color={sel ? color.accionSecundariaTexto : color.textoPrincipal} style={{ flex: 1 }}>{o.etiqueta}</Texto>
-                  {sel && <Icono nombre="checkmark" tam={20} color={color.accionSecundariaTexto} />}
-                </Pressable>
-              );
-            })}
+      <HojaInferior visible={abierto} onCerrar={() => setAbierto(false)} titulo={titulo}>
+        <GrupoRadios etiqueta={titulo} seleccionarConFlechas={false}>
+          {opciones.map((o, i) => {
+            const sel = o.valor === valor;
+            return (
+              <Radio key={o.valor} onPress={() => elegir(o.valor)} seleccionado={sel} primero={!actual && i === 0}
+                style={({ focused, pressed }) => [{ flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: espacio[16], borderRadius: radio.m,
+                  backgroundColor: sel ? color.fondoMarca : pressed ? color.fondoSutil : 'transparent' }, focused && s.foco]}>
+                <Texto variante={sel ? 'boton' : 'base'} color={sel ? color.accionSecundariaTexto : color.textoPrincipal} style={{ flex: 1 }}>{o.etiqueta}</Texto>
+                {sel && <Icono nombre="checkmark" tam={20} color={color.accionSecundariaTexto} />}
+              </Radio>
+            );
+          })}
+        </GrupoRadios>
       </HojaInferior>
     </>
   );

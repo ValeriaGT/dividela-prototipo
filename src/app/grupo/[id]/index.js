@@ -1,6 +1,6 @@
 // Flujo D · Ver el balance del grupo, saldar y confirmar. También lleva al resumen del mes (flujo C) y a recordar (flujo E).
-import { useRef, useState } from 'react';
-import { View, Modal } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Platform, View, Modal } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
@@ -34,6 +34,16 @@ export default function Grupo() {
   const aviso = useAviso();
   const [ocupado, setOcupado] = useState(null);
   const procesandoPago = useRef(false);
+  const [respuestaPago, setRespuestaPago] = useState(null);
+  const respuestaRef = useRef(null);
+  useEffect(() => {
+    if (!respuestaPago) return;
+    const frame = requestAnimationFrame(() => {
+      if (Platform.OS === 'web') respuestaRef.current?.focus();
+      else if (respuestaRef.current) AccessibilityInfo.sendAccessibilityEvent(respuestaRef.current, 'focus');
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [respuestaPago]);
   const [mePago, setMePago] = useState(null); // { de, moneda } para el diálogo «Me pagaron»
   const [mePagoTxt, setMePagoTxt] = useState(''); // se puede marcar un pago parcial, nunca más de lo que te debe
   const [errorMePago, setErrorMePago] = useState(null);
@@ -77,13 +87,16 @@ export default function Grupo() {
   const pagosMios = pagos.filter((p) => (p.de === uid || p.para === uid) && (p.estado === 'por_confirmar' || (p.estado === 'rechazado' && p.de === uid)));
   const historialPagos = pagos.filter((p) => p.estado === 'confirmado').slice(0, 5);
 
-  const accion = async (clave, fn, ok) => {
+  const accion = async (clave, fn, ok, pago) => {
     if (procesandoPago.current) return;
     procesandoPago.current = true;
     setOcupado(clave);
     try {
       await fn();
-      if (ok) aviso(ok);
+      if (pago) {
+        setRespuestaPago({ texto: t('pago.accionConContexto', { accion: ok,
+          monto: formatearMonto(pago.monto, i18n.language, pago.moneda ?? grupo.moneda), nombre: nombre(pago.de) }) });
+      } else if (ok) aviso(ok);
     } catch (e) {
       if (e.codigo === CODIGOS_ERROR.PAGO_EXCEDE_SALDO) {
         if (clave === 'mp') setErrorMePago('saldar.saldoCambio');
@@ -121,14 +134,20 @@ export default function Grupo() {
             accion={<Boton texto={t('viaje.unificar')} icono="git-merge-outline" anchoCompleto onPress={() => router.push(`/grupo/${id}/unificar`)} />} />
         )}
 
-        {pagosMios.length > 0 && (
+        {(pagosMios.length > 0 || respuestaPago) && (
           <Seccion titulo={t('grupo.pagos')}>
+            {respuestaPago && (
+              <View ref={respuestaRef} accessible accessibilityLabel={respuestaPago.texto} tabIndex={-1}
+                style={[s.tarjeta, { borderColor: color.bordeControl }]}>
+                <Texto variante="baseEnfasis">{respuestaPago.texto}</Texto>
+              </View>
+            )}
             {multi && <MontosPorConfirmar porMoneda={porConfirmarMio} />}
             {pagosMios.map((p) => (
               <TarjetaPago key={p.id} pago={p} usuarioId={uid} nombre={nombre} ocupado={ocupado === p.id}
                 acciones={{
-                  confirmar: () => accion(p.id, () => api.confirmarPago(p.id), t('pago.confirmadoOk')),
-                  rechazar: () => accion(p.id, () => api.rechazarPago(p.id), t('pago.rechazadoOk')),
+                  confirmar: () => accion(p.id, () => api.confirmarPago(p.id), t('pago.confirmadoOk'), p),
+                  rechazar: () => accion(p.id, () => api.rechazarPago(p.id), t('pago.rechazadoOk'), p),
                   recordar: () => accion(p.id, () => api.recordarConfirmacion(p.id), t('pago.recordatorioOk', { nombre: nombre(p.para) })),
                   marcarDeNuevo: () => router.push({ pathname: `/grupo/${id}/saldar`, params: { para: p.para, monto: String(p.monto), ...(p.moneda ? { moneda: p.moneda } : {}) } }),
                 }} />

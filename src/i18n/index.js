@@ -1,4 +1,5 @@
 import i18n from 'i18next';
+import { Platform } from 'react-native';
 import { initReactI18next } from 'react-i18next';
 import { getLocales } from 'expo-localization';
 import es from './es.json';
@@ -18,5 +19,11 @@ i18n.use(initReactI18next).init({
   // Al cambiar el tema (estado/tema.js) la app se vuelve a pintar igual que al cambiar el idioma.
   react: { bindI18n: 'languageChanged temaCambiado' },
 });
+
+if (Platform.OS === 'web' && typeof document !== 'undefined') {
+  const aplicarIdioma = (idioma) => { document.documentElement.lang = idioma; };
+  if (i18n.language) aplicarIdioma(i18n.language);
+  i18n.on('languageChanged', aplicarIdioma);
+}
 
 export default i18n;

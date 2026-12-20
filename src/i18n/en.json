@@ -270,6 +270,8 @@
     "volverGrupo": "Go to group"
   },
   "pago": {
+    "accionConContexto": "{{accion}}. {{monto}} · {{nombre}}",
+    "comprobanteDemo": "Sample proof of payment · {{monto}}",
     "porConfirmar": "To be confirmed",
     "confirmado": "Confirmed",
     "rechazado": "Declined",

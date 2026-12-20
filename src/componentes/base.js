@@ -1,5 +1,5 @@
 // Componentes base del sistema de diseño (Figma › Sistema de diseño › Componentes).
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { View, Text, Pressable, TextInput, ActivityIndicator, ScrollView, Platform } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,7 +15,7 @@ export function Texto({ variante = 'base', color: c = color.textoPrincipal, styl
 
 // ---------- Ícono (Ionicons, la familia que ya usa la app)
 export function Icono({ nombre, tam = 24, color: c = color.textoPrincipal, style }) {
-  return <Ionicons name={nombre} size={tam} color={c} style={style} accessibilityElementsHidden importantForAccessibility="no" />;
+  return <Ionicons name={nombre} size={tam} color={c} style={style} aria-hidden accessibilityElementsHidden importantForAccessibility="no" />;
 }
 
 // ---------- Botón: 5 estilos (contorno: borde azul sin relleno, p. ej. «Cerrar sesión»); mínimo 48 dp; el ancho sigue al texto salvo anchoCompleto.
@@ -37,6 +37,7 @@ export function Boton({ texto, onPress, estilo = 'primario', icono, cargando, de
       disabled={inactivo}
       accessibilityRole="button"
       accessibilityState={{ disabled: !!inactivo, busy: !!cargando }}
+      aria-busy={!!cargando}
       accessibilityLabel={accessibilityLabel ?? texto}
       style={({ pressed, focused }) => [
         s.boton,
@@ -57,15 +58,20 @@ export function Boton({ texto, onPress, estilo = 'primario', icono, cargando, de
 // Opcional: `icono` a la izquierda y `accion` a la derecha ({ icono, etiqueta, onPress }, p. ej. mostrar contraseña).
 // `etiquetaOculta`: solo para formularios muy cortos (inicio de sesión) donde el ícono y el placeholder bastan;
 // la etiqueta sigue llegando al lector de pantalla.
-export function CampoTexto({ etiqueta, ayuda, error, deshabilitado, style, icono, accion, etiquetaOculta, ...input }) {
+export function CampoTexto({ etiqueta, ayuda, error, deshabilitado, style, icono, accion, etiquetaOculta, inputRef, ...input }) {
+  const idAyuda = useId();
   const [foco, setFoco] = useState(false);
   const tinta = deshabilitado ? color.textoDeshabilitado : color.textoPrincipal;
   const borde = [foco && { borderColor: color.bordeFoco, borderWidth: 2 }, error && { borderColor: color.estadoError, borderWidth: 2 }];
   const campo = (
     <TextInput
       {...input}
+      ref={inputRef}
       editable={!deshabilitado}
       accessibilityLabel={etiqueta}
+      accessibilityHint={error || ayuda}
+      aria-invalid={!!error}
+      aria-describedby={error || ayuda ? idAyuda : undefined}
       placeholder={input.placeholder ?? (etiquetaOculta ? etiqueta : undefined)}
       onFocus={(ev) => { setFoco(true); input.onFocus?.(ev); }}
       onBlur={(ev) => { setFoco(false); input.onBlur?.(ev); }}
@@ -91,45 +97,83 @@ export function CampoTexto({ etiqueta, ayuda, error, deshabilitado, style, icono
           )}
         </View>
       ) : campo}
-      <Ayuda texto={error || ayuda} error={!!error} />
+      <Ayuda texto={error || ayuda} error={!!error} id={idAyuda} />
     </View>
   );
 }
 
-export function Ayuda({ texto, error }) {
+export function Ayuda({ texto, error, id }) {
   if (!texto) return null;
   return (
     <View style={s.fila4} accessibilityLiveRegion={error ? 'polite' : 'none'}>
       {error && <Icono nombre="alert-circle-outline" tam={16} color={color.estadoError} />}
-      <Texto variante="leyenda" color={error ? color.estadoError : color.textoSecundario} style={{ flex: 1 }}>{texto}</Texto>
+      <Texto nativeID={id} variante="leyenda" color={error ? color.estadoError : color.textoSecundario} style={{ flex: 1 }}>{texto}</Texto>
     </View>
   );
 }
 
+function activarConEspacio(event) {
+  if (event.key !== ' ') return;
+  event.preventDefault();
+  if (!event.repeat) event.currentTarget.click();
+}
+
 // ---------- Casilla: 20 px dentro de un área táctil de 48 dp.
-export function Casilla({ marcada, deshabilitada, onCambio, etiqueta, mostrarEtiqueta }) {
+export function Casilla({ marcada, deshabilitada, onCambio, etiqueta, mostrarEtiqueta, inicio }) {
   return (
     <Pressable onPress={() => onCambio?.(!marcada)} disabled={deshabilitada} accessibilityRole="checkbox"
-      accessibilityState={{ checked: !!marcada, disabled: !!deshabilitada }} accessibilityLabel={etiqueta}
+      aria-checked={!!marcada} onKeyDown={Platform.OS === 'web' ? activarConEspacio : undefined}
+      accessibilityState={{ disabled: !!deshabilitada }} accessibilityLabel={etiqueta}
       style={({ focused }) => [mostrarEtiqueta ? [s.fila4, { minHeight: areaTactil, gap: espacio[12], paddingHorizontal: espacio[8] }] : s.tactil, focused && s.foco]}>
       <View style={[s.casilla, marcada ? { backgroundColor: color.accionPrimaria, borderColor: color.accionPrimaria }
         : { backgroundColor: deshabilitada ? color.fondoSutil : color.fondoSuperficie, borderColor: deshabilitada ? color.bordeSutil : color.bordeControl }]}>
         {marcada && <Icono nombre="checkmark" tam={16} color={color.textoSobreColor} />}
       </View>
+      {inicio}
       {mostrarEtiqueta && <Texto style={{ flex: 1 }}>{etiqueta}</Texto>}
     </Pressable>
   );
 }
 
-// ---------- Chip de categoría: seleccionado = borde + color + marca de verificación.
-export function ChipCategoria({ etiqueta, icono, seleccionado, onPress }) {
+function moverRadio(event, seleccionarConFlechas) {
+  const radioActivo = event.target.closest('[role="radio"]');
+  const grupo = event.currentTarget;
+  if (!radioActivo || radioActivo.closest('[role="radiogroup"]') !== grupo) return;
+  const avance = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+  if (!avance) return;
+  event.preventDefault();
+  const opciones = Array.from(grupo.querySelectorAll('[role="radio"]'));
+  const siguiente = opciones[(opciones.indexOf(radioActivo) + avance + opciones.length) % opciones.length];
+  siguiente.focus();
+  if (seleccionarConFlechas) siguiente.click();
+}
+
+export function GrupoRadios({ etiqueta, seleccionarConFlechas = true, style, children }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="radio" accessibilityState={{ selected: !!seleccionado }}
+    <View accessibilityRole="radiogroup" accessibilityLabel={etiqueta}
+      onKeyDown={Platform.OS === 'web' ? (event) => moverRadio(event, seleccionarConFlechas) : undefined} style={style}>
+      {children}
+    </View>
+  );
+}
+
+export function Radio({ seleccionado, primero, ...props }) {
+  const web = Platform.OS === 'web';
+  return (
+    <Pressable {...props} accessibilityRole="radio" aria-checked={!!seleccionado}
+      tabIndex={web && primero !== undefined ? (seleccionado || primero ? 0 : -1) : undefined} onKeyDown={web ? activarConEspacio : undefined} />
+  );
+}
+
+// ---------- Chip de categoría: seleccionado = borde + color + marca de verificación.
+export function ChipCategoria({ etiqueta, icono, seleccionado, primero, onPress }) {
+  return (
+    <Radio onPress={onPress} seleccionado={seleccionado} primero={primero} accessibilityLabel={etiqueta}
       style={({ focused }) => [s.chip, seleccionado ? { backgroundColor: color.accionSecundaria, borderColor: color.accionPrimaria, borderWidth: 2 }
         : { backgroundColor: color.fondoSuperficie, borderColor: color.bordeControl, borderWidth: 1 }, focused && s.foco]}>
       <Icono nombre={seleccionado ? 'checkmark' : icono} tam={20} color={seleccionado ? color.accionSecundariaTexto : color.textoSecundario} />
-      <Texto variante="etiqueta" color={seleccionado ? color.accionSecundariaTexto : color.textoPrincipal}>{etiqueta}</Texto>
-    </Pressable>
+      <Texto variante="etiqueta" style={{ flexShrink: 1 }} color={seleccionado ? color.accionSecundariaTexto : color.textoPrincipal}>{etiqueta}</Texto>
+    </Radio>
   );
 }
 
@@ -157,7 +201,7 @@ export function InsigniaEstado({ estado }) {
   return (
     <View style={[s.insignia, { backgroundColor: bg }]}>
       <Icono nombre={ic} tam={16} color={fg} />
-      <Texto variante="etiqueta" color={fg}>{t(clave)}</Texto>
+      <Texto variante="etiqueta" color={fg} style={{ flexShrink: 1 }}>{t(clave)}</Texto>
     </View>
   );
 }
@@ -166,16 +210,16 @@ export function InsigniaEstado({ estado }) {
 // Para cuando las opciones no caben cómodas en un control segmentado o necesitan explicarse.
 export function ListaOpciones({ opciones, valor, onCambio, etiqueta }) {
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={etiqueta}
+    <GrupoRadios etiqueta={etiqueta}
       style={{ borderRadius: radio.l, borderWidth: 1, borderColor: color.bordeSutil, backgroundColor: color.fondoSuperficie, overflow: 'hidden' }}>
       {opciones.map((o, i) => {
         const sel = o.valor === valor;
         return (
-          <Pressable key={o.valor} onPress={() => onCambio(o.valor)} accessibilityRole="radio" accessibilityState={{ selected: sel }}
+          <Radio key={o.valor} onPress={() => onCambio(o.valor)} seleccionado={sel} primero={valor == null && i === 0}
             accessibilityLabel={o.descripcion ? `${o.etiqueta}. ${o.descripcion}` : o.etiqueta}
             style={({ focused, pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: espacio[12], minHeight: 64, paddingVertical: espacio[12], paddingHorizontal: espacio[16],
               borderTopWidth: i ? 1 : 0, borderTopColor: color.bordeSutil,
-              backgroundColor: sel ? color.accionSecundaria : pressed ? color.fondoSutil : 'transparent' }, focused && s.foco]}>
+              backgroundColor: sel ? color.accionSecundaria : pressed ? color.fondoSutil : 'transparent' }, focused && [s.foco, { outlineOffset: -3 }]]}>
             {!!o.icono && (
               <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: sel ? color.fondoSuperficie : color.fondoSutil }}>
                 <Icono nombre={o.icono} tam={20} color={sel ? color.accionPrimaria : color.textoSecundario} />
@@ -188,28 +232,28 @@ export function ListaOpciones({ opciones, valor, onCambio, etiqueta }) {
             <View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: sel ? color.accionPrimaria : color.bordeControl, alignItems: 'center', justifyContent: 'center' }}>
               {sel && <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: color.accionPrimaria }} />}
             </View>
-          </Pressable>
+          </Radio>
         );
       })}
-    </View>
+    </GrupoRadios>
   );
 }
 
 // ---------- Control segmentado (Selector de división, Método de pago)
 export function ControlSegmentado({ opciones, valor, onCambio, etiqueta, conCheck = true }) {
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={etiqueta} style={s.segmentado}>
-      {opciones.map((o) => {
+    <GrupoRadios etiqueta={etiqueta} style={s.segmentado}>
+      {opciones.map((o, i) => {
         const sel = o.valor === valor;
         return (
-          <Pressable key={o.valor} onPress={() => onCambio(o.valor)} accessibilityRole="radio" accessibilityState={{ selected: sel }}
+          <Radio key={o.valor} onPress={() => onCambio(o.valor)} seleccionado={sel} primero={valor == null && i === 0}
             style={({ focused }) => [s.segmento, sel && { backgroundColor: color.fondoSuperficie, borderColor: color.accionPrimaria, borderWidth: 2 }, focused && s.foco]}>
             {sel && conCheck && <Icono nombre="checkmark" tam={16} color={color.accionSecundariaTexto} />}
             <Texto variante={sel ? 'boton' : 'etiqueta'} color={sel ? color.accionSecundariaTexto : color.textoSecundario} style={{ textAlign: 'center', flexShrink: 1 }}>{o.etiqueta}</Texto>
-          </Pressable>
+          </Radio>
         );
       })}
-    </View>
+    </GrupoRadios>
   );
 }
 
@@ -253,8 +297,8 @@ export function Seccion({ titulo, accion, children, style }) {
   return (
     <View style={[{ gap: espacio[12] }, style]}>
       {(titulo || accion) && (
-        <View style={[s.fila4, { justifyContent: 'space-between' }]}>
-          {titulo ? <Texto variante="h3">{titulo}</Texto> : <View />}
+        <View style={[s.fila4, { justifyContent: 'space-between', flexWrap: 'wrap' }]}>
+          {titulo ? <Texto variante="h3" accessibilityRole="header" aria-level={2} style={{ flexShrink: 1 }}>{titulo}</Texto> : <View />}
           {accion}
         </View>
       )}
@@ -266,14 +310,14 @@ export function Seccion({ titulo, accion, children, style }) {
 // Estilos compartidos. Se arman con los colores del tema y se vuelven a armar si cambia (claro / oscuro).
 export const s = {};
 const armarEstilos = () => Object.assign(s, {
-  boton: { minHeight: areaTactil, paddingVertical: espacio[12], paddingHorizontal: espacio[24], borderRadius: radio.completo, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espacio[8], alignSelf: 'flex-start' },
+  boton: { minHeight: areaTactil, maxWidth: '100%', paddingVertical: espacio[12], paddingHorizontal: espacio[24], borderRadius: radio.completo, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espacio[8], alignSelf: 'flex-start' },
   foco: { outlineWidth: 3, outlineColor: color.bordeFoco, outlineStyle: 'solid', outlineOffset: 2 },
   caja: { minHeight: areaTactil, paddingVertical: espacio[12], paddingHorizontal: espacio[16], borderRadius: radio.m, borderWidth: 1, borderColor: color.bordeControl },
   fila4: { flexDirection: 'row', alignItems: 'center', gap: espacio[4] },
   tactil: { width: areaTactil, height: areaTactil, alignItems: 'center', justifyContent: 'center' },
   casilla: { width: 20, height: 20, borderRadius: 4, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  chip: { minHeight: areaTactil, paddingVertical: espacio[12], paddingHorizontal: espacio[16], borderRadius: radio.completo, flexDirection: 'row', alignItems: 'center', gap: espacio[8] },
-  insignia: { flexDirection: 'row', alignItems: 'center', gap: espacio[4], paddingVertical: espacio[4], paddingHorizontal: espacio[8], borderRadius: radio.completo, alignSelf: 'flex-start' },
+  chip: { minHeight: areaTactil, maxWidth: '100%', paddingVertical: espacio[12], paddingHorizontal: espacio[16], borderRadius: radio.completo, flexDirection: 'row', alignItems: 'center', gap: espacio[8] },
+  insignia: { maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: espacio[4], paddingVertical: espacio[4], paddingHorizontal: espacio[8], borderRadius: radio.completo, alignSelf: 'flex-start' },
   segmentado: { flexDirection: 'row', padding: espacio[4], gap: espacio[4], borderRadius: radio.completo, backgroundColor: color.fondoSutil, borderWidth: 1, borderColor: color.bordeControl },
   segmento: { flex: 1, minHeight: 40, paddingVertical: espacio[8], paddingHorizontal: espacio[8], borderRadius: radio.completo, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: espacio[4] },
   contenido: { padding: espacio[16], gap: espacio[24], paddingBottom: espacio[24], width: '100%', maxWidth: 640, alignSelf: 'center' },

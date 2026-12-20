@@ -271,6 +271,8 @@
     "volverGrupo": "समूह खोलें"
   },
   "pago": {
+    "accionConContexto": "{{accion}}. {{monto}} · {{nombre}}",
+    "comprobanteDemo": "भुगतान का नमूना प्रमाण · {{monto}}",
     "porConfirmar": "पुष्टि बाकी",
     "confirmado": "पुष्टि हो गई",
     "rechazado": "अस्वीकार",

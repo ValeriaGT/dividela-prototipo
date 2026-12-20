@@ -1,8 +1,8 @@
 // Componentes de gastos y balances (Figma › Componentes).
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { View, Pressable, TextInput, Platform } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { color, espacio, radio, estiloTexto } from '../tema';
+import { areaTactil, color, espacio, radio, estiloTexto, medidaTexto } from '../tema';
 import { formatearFecha, formatearMonto, MONEDAS, simboloMoneda } from '../logica/formato';
 import { CalendarioRango } from './calendario';
 import { categoriasConGastos, diasConGastos, filtrarGastos, FILTROS_INICIALES, contarFiltros, deClave,
@@ -11,7 +11,7 @@ import { useMonto } from '../estado/moneda';
 import { efectoGastoPara } from '../logica/balances';
 import { nombreDeLista } from '../logica/miembros';
 import { categoriaPropia } from '../logica/categorias';
-import { Texto, Icono, Ayuda, Boton, Casilla, Avatar, ControlSegmentado, s } from './base';
+import { Texto, Icono, Ayuda, Boton, Casilla, Avatar, ControlSegmentado, GrupoRadios, Radio, s } from './base';
 import { HojaInferior } from './sistema';
 
 /** Categorías: 6 de la app actual + 8 de pisos compartidos (brief 4.2) + 2 de viajes (brief 6.2). */
@@ -42,19 +42,20 @@ export const iconoCategoria = (c) => CATEGORIAS[c] ?? categoriaPropia(c)?.icono 
 export const nombreCategoria = (c, t) => (CATEGORIAS[c] ? t(`categorias.${c}`) : categoriaPropia(c)?.nombre ?? t('categorias.otro'));
 
 // ---------- Campo de monto
-export function CampoMonto({ valor, onCambio, ayuda, error, etiqueta, moneda, onMoneda }) {
+export function CampoMonto({ valor, onCambio, ayuda, error, etiqueta, moneda, onMoneda, inputRef }) {
+  const idAyuda = useId();
   const { t } = useTranslation();
   const { simbolo, moneda: actual } = useMonto(moneda);
   const [foco, setFoco] = useState(false);
   return (
     <View style={{ gap: espacio[4] }}>
       <Texto variante="etiqueta">{etiqueta}</Texto>
-      <View style={[s.caja, { flexDirection: 'row', alignItems: 'center', gap: espacio[4], backgroundColor: color.fondoSuperficie },
+      <View style={[s.caja, { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espacio[4], backgroundColor: color.fondoSuperficie },
         foco && { borderColor: color.bordeFoco, borderWidth: 2 }, error && { borderColor: color.estadoError, borderWidth: 2 }]}>
         {onMoneda ? (
           // Viajes (flujo G): la moneda se cambia desde el mismo campo, sin agregar pasos al gasto de siempre.
-          <Pressable onPress={onMoneda} accessibilityRole="button" accessibilityLabel={`${t('viaje.moneda')}: ${t(`monedas.${actual}`)}`} hitSlop={8}
-            style={({ focused }) => [{ flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 40, paddingHorizontal: espacio[8], borderRadius: radio.completo,
+          <Pressable onPress={onMoneda} accessibilityRole="button" accessibilityLabel={`${t('viaje.moneda')}: ${t(`monedas.${actual}`)}`}
+            style={({ focused }) => [{ flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: areaTactil, paddingHorizontal: espacio[8], borderRadius: radio.completo,
               backgroundColor: color.fondoSutil }, focused && s.foco]}>
             <Texto variante="h3" color={color.textoPrincipal}>{simbolo}</Texto>
             {/* El código solo si el símbolo no lo dice ya (US$ sí lo dice; $ o ฿ no). */}
@@ -62,12 +63,13 @@ export function CampoMonto({ valor, onCambio, ayuda, error, etiqueta, moneda, on
             <Icono nombre="chevron-down" tam={16} color={color.textoSecundario} />
           </Pressable>
         ) : <Texto variante="montoGrande" color={color.textoSecundario}>{simbolo}</Texto>}
-        <TextInput value={valor} onChangeText={onCambio} keyboardType="decimal-pad" inputMode="decimal" placeholder="0"
-          accessibilityLabel={etiqueta} placeholderTextColor={color.textoMarcador}
+        <TextInput ref={inputRef} value={valor} onChangeText={onCambio} keyboardType="decimal-pad" inputMode="decimal" placeholder="0"
+          accessibilityLabel={etiqueta} accessibilityHint={error || ayuda} aria-invalid={!!error}
+          aria-describedby={error || ayuda ? idAyuda : undefined} placeholderTextColor={color.textoMarcador}
           onFocus={() => setFoco(true)} onBlur={() => setFoco(false)}
-          style={[estiloTexto('montoGrande'), { flex: 1, color: color.textoPrincipal, minWidth: 0 }, Platform.OS === 'web' && { outlineStyle: 'none' }]} />
+          style={[estiloTexto('montoGrande'), { flexGrow: 1, flexShrink: 1, flexBasis: onMoneda ? medidaTexto(100) : 0, color: color.textoPrincipal, minWidth: 0 }, Platform.OS === 'web' && { outlineStyle: 'none' }]} />
       </View>
-      <Ayuda texto={error || ayuda} error={!!error} />
+      <Ayuda texto={error || ayuda} error={!!error} id={idAyuda} />
     </View>
   );
 }
@@ -191,13 +193,18 @@ export function FilaGasto({ gasto, miembros, usuarioId, onPress }) {
 export function FilaMiembro({ nombre, nombreAvatar, incluido, onCambio, derecha }) {
   const { t } = useTranslation();
   return (
-    <Pressable onPress={() => onCambio(!incluido)} accessibilityRole="checkbox" accessibilityState={{ checked: incluido }}
-      style={{ flexDirection: 'row', alignItems: 'center', gap: espacio[8], minHeight: 56, paddingLeft: espacio[4], paddingRight: espacio[16], backgroundColor: color.fondoSuperficie }}>
-      <Casilla marcada={incluido} onCambio={onCambio} etiqueta={nombre} />
-      <Avatar nombre={nombreAvatar ?? nombre} />
-      <Texto style={{ flex: 1 }} color={incluido ? color.textoPrincipal : color.textoSecundario} numberOfLines={1}>{nombre}</Texto>
-      {incluido ? derecha : <Texto variante="baseEnfasis" color={color.textoSecundario}>{t('gasto.noParticipa')}</Texto>}
-    </Pressable>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espacio[8], minHeight: 56,
+      paddingVertical: espacio[4], paddingLeft: espacio[4], paddingRight: espacio[16], backgroundColor: color.fondoSuperficie }}>
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 150 }}>
+        <Casilla marcada={incluido} onCambio={onCambio} etiqueta={nombre} mostrarEtiqueta
+          inicio={<View aria-hidden importantForAccessibility="no-hide-descendants">
+            <Avatar nombre={nombreAvatar ?? nombre} />
+          </View>} />
+      </View>
+      <View style={{ marginLeft: 'auto', flexShrink: 1 }}>
+        {incluido ? derecha : <Texto variante="baseEnfasis" color={color.textoSecundario}>{t('gasto.noParticipa')}</Texto>}
+      </View>
+    </View>
   );
 }
 
@@ -244,27 +251,27 @@ export function FilaSaldo({ nombre, monto, moneda, nota, debes, onAccion, textoA
 
 // ---------- Selector de moneda: lista de opciones (7 no caben en un control segmentado).
 // Cada fila muestra símbolo, nombre en el idioma de la persona y código ISO, para distinguir los «$».
-export function SelectorMoneda({ valor, onCambio, etiqueta }) {
+export function SelectorMoneda({ valor, onCambio, etiqueta, seleccionarConFlechas }) {
   const { t, i18n } = useTranslation();
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={etiqueta} style={{ borderRadius: radio.l, borderWidth: 1, borderColor: color.bordeSutil, backgroundColor: color.fondoSuperficie, overflow: 'hidden' }}>
+    <GrupoRadios etiqueta={etiqueta} seleccionarConFlechas={seleccionarConFlechas} style={{ borderRadius: radio.l, borderWidth: 1, borderColor: color.bordeSutil, backgroundColor: color.fondoSuperficie, overflow: 'hidden' }}>
       {MONEDAS.map((m, i) => {
         const sel = m === valor;
         return (
-          <Pressable key={m} onPress={() => onCambio(m)} accessibilityRole="radio" accessibilityState={{ selected: sel }}
+          <Radio key={m} onPress={() => onCambio(m)} seleccionado={sel} primero={valor == null && i === 0}
             accessibilityLabel={`${t(`monedas.${m}`)}, ${m}`}
             style={({ focused }) => [{ flexDirection: 'row', alignItems: 'center', gap: espacio[12], minHeight: 56, paddingHorizontal: espacio[16],
-              borderTopWidth: i ? 1 : 0, borderTopColor: color.bordeSutil, backgroundColor: sel ? color.accionSecundaria : 'transparent' }, focused && s.foco]}>
-            <View style={{ minWidth: 40, height: 32, borderRadius: radio.s, backgroundColor: color.fondoSutil, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espacio[4] }}>
+              borderTopWidth: i ? 1 : 0, borderTopColor: color.bordeSutil, backgroundColor: sel ? color.accionSecundaria : 'transparent' }, focused && [s.foco, { outlineOffset: -3 }]]}>
+            <View style={{ minWidth: 40, minHeight: 32, borderRadius: radio.s, backgroundColor: color.fondoSutil, alignItems: 'center', justifyContent: 'center', paddingHorizontal: espacio[4] }}>
               <Texto variante="baseEnfasis">{simboloMoneda(m, i18n.language)}</Texto>
             </View>
             <Texto style={{ flex: 1 }} color={sel ? color.accionSecundariaTexto : color.textoPrincipal}>{t(`monedas.${m}`)}</Texto>
             <Texto variante="pequeno" color={color.textoSecundario}>{m}</Texto>
             {sel && <Icono nombre="checkmark" tam={20} color={color.accionSecundariaTexto} />}
-          </Pressable>
+          </Radio>
         );
       })}
-    </View>
+    </GrupoRadios>
   );
 }
 

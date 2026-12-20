@@ -3,13 +3,13 @@
 // La moneda se cambia desde el campo de monto (viajes, flujo G); por defecto es la del grupo.
 // Flujo J: con ?editar=<gastoId> es el mismo formulario, precargado, para editar un gasto ya guardado.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { View, TextInput, Pressable, Platform, Linking } from 'react-native';
+import { View, TextInput, Pressable, Linking } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { volver } from '../../../logica/navegacion';
 import { useTranslation } from 'react-i18next';
 import {
-  Pantalla, BarraSuperior, Texto, Boton, CampoTexto, CampoMonto, ChipCategoria, ListaOpciones, FilaMiembro, Casilla, Seccion, Cargando, EstadoError, EstadoVacio, FuncionPremium, Ayuda, HojaInferior, SelectorMoneda, AvisoPresupuesto, HojaCategoria, useAviso, iconoCategoria, nombreCategoria, categoriasDeGrupo, s,
+  Pantalla, BarraSuperior, Texto, Boton, CampoTexto, CampoMonto, ChipCategoria, GrupoRadios, ListaOpciones, FilaMiembro, Casilla, Seccion, Cargando, EstadoError, EstadoVacio, FuncionPremium, Ayuda, HojaInferior, SelectorMoneda, AvisoPresupuesto, HojaCategoria, useAviso, iconoCategoria, nombreCategoria, categoriasDeGrupo, s,
 } from '../../../componentes';
 import { api, CODIGOS_ERROR } from '../../../servicios';
 import { EstadoBorrador, PieGuardado } from '../../../componentes/guardado';
@@ -77,6 +77,8 @@ function FormularioGasto({ id, editar, usuario }) {
   const [formulario, setFormulario] = useState(null);
   const base = useRef(null);
   const actual = useRef(null);
+  const refMonto = useRef(null);
+  const refDescripcion = useRef(null);
   const guardando = useRef(false);
   const montado = useRef(false);
   const [confirmarDescarte, setConfirmarDescarte] = useState(false);
@@ -198,7 +200,13 @@ function FormularioGasto({ id, editar, usuario }) {
   const guardar = async () => {
     setIntento(true);
     setErrorEnvio(null);
-    if (guardando.current || descartando || !montoValido || !descripcion.trim() || diferencia !== 0 || diferenciaPct || participantes.length === 0) return;
+    if (guardando.current || descartando) return;
+    if (!montoValido || !descripcion.trim()) {
+      const campo = !montoValido ? refMonto : refDescripcion;
+      requestAnimationFrame(() => campo.current?.focus());
+      return;
+    }
+    if (diferencia !== 0 || diferenciaPct || participantes.length === 0) return;
     guardando.current = true;
     setOcupado(true);
     try {
@@ -233,9 +241,9 @@ function FormularioGasto({ id, editar, usuario }) {
         mensaje={errorEnvio ? t(errorEnvio) : intento && (errMonto || errDesc || errSuma || !participantes.length) ? t('guardado.revisarCampos') : null}
         reintentar={!!errorEnvio && errorEnvio !== 'guardado.gastoBloqueado'} />}>
       {formulario !== base.current && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espacio[4] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: espacio[4], width: '100%' }}>
           <EstadoBorrador estado={estado} ocupado={ocupado || descartando} onGuardar={() => guardarBorrador(actual.current)} />
-          <Boton texto={t('gasto.descartarBorrador')} estilo="fantasma" deshabilitado={ocupado || leyendo} onPress={() => setConfirmarDescarte(true)} />
+          <Boton texto={t('gasto.descartarBorrador')} estilo="fantasma" deshabilitado={ocupado || leyendo} style={{ flexShrink: 1 }} onPress={() => setConfirmarDescarte(true)} />
         </View>
       )}
       <HojaInferior visible={confirmarDescarte} onCerrar={() => setConfirmarDescarte(false)} titulo={t('gasto.descartarBorradorTitulo')} rol="dialog"
@@ -245,14 +253,14 @@ function FormularioGasto({ id, editar, usuario }) {
         </>}>
         <Texto>{t('gasto.descartarBorradorTexto')}</Texto>
       </HojaInferior>
-      <CampoMonto etiqueta={t('gasto.monto')} valor={montoTxt} onCambio={(montoTxt) => cambiar({ montoTxt })} error={errMonto} moneda={moneda} onMoneda={() => setEligiendoMoneda(true)}
+      <CampoMonto inputRef={refMonto} etiqueta={t('gasto.monto')} valor={montoTxt} onCambio={(montoTxt) => cambiar({ montoTxt })} error={errMonto} moneda={moneda} onMoneda={() => setEligiendoMoneda(true)}
         ayuda={[pagadoPor === usuario?.id ? t('gasto.montoAyudaTu', { n: participantes.length }) : t('gasto.montoAyuda', { nombre: nombre(pagadoPor), n: participantes.length }),
           // Otra moneda que la tuya: referencia con el cambio de hoy. El gasto guarda el cambio del día en el backend.
           moneda !== miMoneda && monto > 0 && cambioHoy ? t('viaje.enTuMoneda', { monto: formatearMonto(convertir(monto, moneda, miMoneda, cambioHoy), i18n.language, miMoneda) }) : null,
         ].filter(Boolean).join('\n')} />
       <HojaInferior visible={eligiendoMoneda} onCerrar={() => setEligiendoMoneda(false)} titulo={t('viaje.monedaTitulo')} rol="radiogroup">
         <Texto variante="pequeno" color={color.textoSecundario} style={{ paddingHorizontal: espacio[16], marginBottom: espacio[8] }}>{t('viaje.monedaAyuda')}</Texto>
-        <SelectorMoneda etiqueta={t('viaje.moneda')} valor={moneda} onCambio={(m) => { cambiar({ monedaElegida: m }); setEligiendoMoneda(false); }} />
+        <SelectorMoneda seleccionarConFlechas={false} etiqueta={t('viaje.moneda')} valor={moneda} onCambio={(m) => { cambiar({ monedaElegida: m }); setEligiendoMoneda(false); }} />
       </HojaInferior>
 
       <HojaInferior visible={telegram} onCerrar={() => setTelegram(false)} titulo={t('gasto.telegramTitulo')} rol="dialog"
@@ -277,12 +285,12 @@ function FormularioGasto({ id, editar, usuario }) {
         </View>
       </HojaInferior>
 
-      <CampoTexto etiqueta={t('gasto.descripcion')} placeholder={t('gasto.descripcionEjemplo')} value={descripcion} onChangeText={(descripcion) => cambiar({ descripcion })} error={errDesc} />
+      <CampoTexto inputRef={refDescripcion} etiqueta={t('gasto.descripcion')} placeholder={t('gasto.descripcionEjemplo')} value={descripcion} onChangeText={(descripcion) => cambiar({ descripcion })} error={errDesc} />
 
       <Seccion titulo={t('gasto.categoria')}>
-        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio[8] }}>
-          {orden.map((c) => <ChipCategoria key={c} etiqueta={nombreCategoria(c, t)} icono={iconoCategoria(c)} seleccionado={categoria === c} onPress={() => cambiar({ categoria: c })} />)}
-        </View>
+        <GrupoRadios etiqueta={t('gasto.categoria')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio[8] }}>
+          {orden.map((c, i) => <ChipCategoria key={c} primero={!orden.includes(categoria) && i === 0} etiqueta={nombreCategoria(c, t)} icono={iconoCategoria(c)} seleccionado={categoria === c} onPress={() => cambiar({ categoria: c })} />)}
+        </GrupoRadios>
         {/* Flujo P: crear una categoría propia sin salir del formulario; queda elegida al guardarla. */}
         <Boton texto={t('categoriasPropias.nueva')} estilo="fantasma" icono="add" onPress={() => setNuevaCategoria(true)}
           style={{ marginVertical: -espacio[4], paddingHorizontal: espacio[8] }} />
@@ -294,9 +302,9 @@ function FormularioGasto({ id, editar, usuario }) {
       </Seccion>
 
       <Seccion titulo={t('gasto.pagoQuien')}>
-        <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio[8] }}>
-          {grupo.miembros.map((m) => <ChipCategoria key={m.id} etiqueta={nombre(m.id)} icono="person-outline" seleccionado={pagadoPor === m.id} onPress={() => cambiar({ pagadorElegido: m.id })} />)}
-        </View>
+        <GrupoRadios etiqueta={t('gasto.pagoQuien')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: espacio[8] }}>
+          {grupo.miembros.map((m) => <ChipCategoria key={m.id} primero={false} etiqueta={nombre(m.id)} icono="person-outline" seleccionado={pagadoPor === m.id} onPress={() => cambiar({ pagadorElegido: m.id })} />)}
+        </GrupoRadios>
       </Seccion>
 
       <Seccion titulo={t('gasto.division')}>
@@ -317,8 +325,7 @@ function FormularioGasto({ id, editar, usuario }) {
                   {metodo === 'montos' && <Texto color={color.textoSecundario}>{simbolo}</Texto>}
                   <TextInput value={valores[m.id] ?? ''} onChangeText={(v) => cambiar((x) => ({ valores: { ...x.valores, [m.id]: v } }))} keyboardType="decimal-pad" inputMode="decimal"
                     placeholder="0" accessibilityLabel={`${nombre(m.id)} ${t(`gasto.${metodo}`)}`} placeholderTextColor={color.textoMarcador}
-                    style={[estiloTexto('baseEnfasis'), { width: 88, minHeight: 40, textAlign: 'right', paddingHorizontal: espacio[8], borderRadius: radio.s, borderWidth: 1, borderColor: color.bordeControl, color: color.textoPrincipal },
-                      Platform.OS === 'web' && { outlineStyle: 'none' }]} />
+                    style={[estiloTexto('baseEnfasis'), { width: 88, minHeight: 48, textAlign: 'right', paddingHorizontal: espacio[8], borderRadius: radio.s, borderWidth: 1, borderColor: color.bordeControl, color: color.textoPrincipal }]} />
                   {metodo === 'porcentaje' && <Texto color={color.textoSecundario}>%</Texto>}
                 </View>
               );
