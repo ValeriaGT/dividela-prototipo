@@ -342,8 +342,17 @@ function FormularioGasto({ id, editar, usuario }) {
       <Texto variante="leyenda" color={color.textoSecundario}>{t('gasto.recurrenteAyuda')}</Texto>
       {!editar && (
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: extras }} onPress={() => setExtras(!extras)}
-          style={({ focused }) => [{ minHeight: 48, justifyContent: 'center', paddingHorizontal: espacio[8] }, focused && s.foco]}>
-          <Texto variante="etiqueta" color={color.textoEnlace}>{t('gasto.otrasFormas')}</Texto>
+          accessibilityLabel={t('gasto.otrasFormas')}
+          style={({ focused, pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: espacio[12], minHeight: 72, padding: espacio[16], borderRadius: radio.l,
+            borderWidth: 1, borderColor: color.bordeControl, backgroundColor: pressed ? color.fondoSutil : color.fondoSuperficie }, focused && s.foco]}>
+          <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: color.fondoMarca }}>
+            <Icono nombre="add-circle-outline" tam={22} color={color.accionPrimaria} />
+          </View>
+          <View style={{ flex: 1, gap: espacio[2] }}>
+            <Texto variante="baseEnfasis">{t('gasto.otrasFormas')}</Texto>
+            <Texto variante="pequeno" color={color.textoSecundario}>{t('gasto.otrasFormasAyuda')}</Texto>
+          </View>
+          <Icono nombre={extras ? 'chevron-up' : 'chevron-down'} tam={20} color={color.textoSecundario} />
         </Pressable>
       )}
       {extras && <>

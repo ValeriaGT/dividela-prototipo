@@ -224,6 +224,7 @@
     "editadoOk": "Changes saved",
     "telegramPaso1Listo": "Your account is already connected to @DividelaBot.",
     "otrasFormas": "Other ways to add the expense",
+    "otrasFormasAyuda": "Use a receipt photo or Telegram",
     "eligeParticipantes": "Select at least one person to split this expense with."
   },
   "categorias": {
