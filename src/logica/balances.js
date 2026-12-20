@@ -93,6 +93,20 @@ export function saldoDeDeudas(deudas, usuarioId) {
   return deudas.reduce((total, { de, para, monto }) => total + (para === usuarioId ? monto : de === usuarioId ? -monto : 0), 0);
 }
 
+/** Agrupa las deudas exigibles por moneda y dirección sin compensar pagos entre personas. */
+export function montosDeDeudasPorMoneda(deudas, usuarioId, monedaGrupo) {
+  const montos = new Map();
+  for (const deuda of deudas) {
+    const signo = deuda.para === usuarioId ? 1 : deuda.de === usuarioId ? -1 : 0;
+    if (!signo) continue;
+    const moneda = deuda.moneda ?? monedaGrupo;
+    const clave = `${moneda}-${signo}`;
+    const anterior = montos.get(clave)?.neto ?? 0;
+    montos.set(clave, { moneda, neto: anterior + signo * deuda.monto });
+  }
+  return Array.from(montos.values());
+}
+
 export function pagosPorConfirmarPorMoneda(pagos, usuarioId, monedaGrupo) {
   const montos = {};
   for (const pago of pagos) {

@@ -1,6 +1,7 @@
 // Flujo D · Ver el balance del grupo, saldar y confirmar. También lleva al resumen del mes (flujo C) y a recordar (flujo E).
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, View, Modal } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,7 +11,7 @@ import {
 import { api, CODIGOS_ERROR } from '../../../servicios';
 import { useMonto } from '../../../estado/moneda';
 import { useConsulta, useSesion } from '../../../estado/sesion';
-import { saldoDeDeudas, pagosPorConfirmarPorMoneda } from '../../../logica/balances';
+import { montosDeDeudasPorMoneda, saldoDeDeudas, pagosPorConfirmarPorMoneda } from '../../../logica/balances';
 import { nombreMes, formatearFecha, formatearMonto, etiquetaMoneda, leerMonto, montoATexto } from '../../../logica/formato';
 import { deudasDelGrupo, gastosPorUnificar, balancePorMoneda, totalAproximado } from '../../../logica/cambio';
 import { progresoPresupuesto } from '../../../logica/presupuesto';
@@ -50,6 +51,18 @@ export default function Grupo() {
   const [opciones, setOpciones] = useState(false); // flujo K: «Más opciones» → Enviar gastos y saldos / Salir del grupo
   const [exportar, setExportar] = useState(false);
   const { datos, cargando, lento, error, recargar } = useConsulta(() => cargarGrupo(id), [id]);
+  const enFoco = useIsFocused();
+  const contenido = useRef(null);
+  const unificacionesVistas = useRef(new Map());
+  const cantidadUnificaciones = datos?.unificaciones.length;
+  useEffect(() => {
+    if (!enFoco || cantidadUnificaciones === undefined) return;
+    const anterior = unificacionesVistas.current.get(id);
+    unificacionesVistas.current.set(id, cantidadUnificaciones);
+    if (anterior !== undefined && cantidadUnificaciones > anterior) {
+      contenido.current?.scrollTo({ y: 0, animated: false });
+    }
+  }, [enFoco, cantidadUnificaciones, id]);
 
   const volver = () => {
     if (desdeInvitacion === '1') router.dismissTo('/grupos');
@@ -119,15 +132,19 @@ export default function Grupo() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Pantalla barra={barra} pie={faltaInvitar
+      <Pantalla barra={barra} scrollRef={contenido} pie={faltaInvitar
         ? <Boton texto={t('grupo.invitarPrimero')} icono="person-add-outline" anchoCompleto onPress={invitar} />
         : <Boton texto={t(gastos.length ? 'nav.agregarGasto' : 'grupo.vacioBoton')} icono="add" anchoCompleto onPress={agregar} />
       }>
         {!multi && gastos.length > 0 && (
           <TarjetaBalance neto={saldoDeDeudas(misDeudas, uid)} porConfirmar={porConfirmarMio} />
         )}
+        {multi && unificaciones.length > 0 && (
+          <TarjetaBalance montos={montosDeDeudasPorMoneda(misDeudas, uid, grupo.moneda)} porConfirmar={porConfirmarMio}
+            subtitulo={porUnificar.length > 0 ? t('viaje.unificados') : undefined} />
+        )}
         {multi && porUnificar.length > 0 && (
-          <TarjetaBalanceMonedas titulo={unificaciones.length ? t('viaje.porUnificarNuevos', { count: porUnificar.length }) : t('viaje.porUnificar')}
+          <TarjetaBalanceMonedas titulo={unificaciones.length ? t('viaje.porUnificarNuevos', { count: porUnificar.length }) : undefined}
             porMoneda={miPorMoneda} monedaPersona={miMoneda} aprox={totalAproximado(miPorMoneda, miMoneda, cambioHoy)}
             texto={t('viaje.porUnificarTexto', { moneda: etiquetaMoneda(miMoneda, i18n.language) })}
             notaCambio={cambioHoy?.fecha ? t('viaje.refFecha', { fecha: formatearFecha(cambioHoy.fecha, i18n.language, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) }) : undefined}
@@ -142,7 +159,7 @@ export default function Grupo() {
                 <Texto variante="baseEnfasis">{respuestaPago.texto}</Texto>
               </View>
             )}
-            {multi && <MontosPorConfirmar porMoneda={porConfirmarMio} />}
+            {multi && !unificaciones.length && <MontosPorConfirmar porMoneda={porConfirmarMio} />}
             {pagosMios.map((p) => (
               <TarjetaPago key={p.id} pago={p} usuarioId={uid} nombre={nombre} ocupado={ocupado === p.id}
                 acciones={{

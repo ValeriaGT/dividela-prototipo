@@ -258,13 +258,13 @@ export function ControlSegmentado({ opciones, valor, onCambio, etiqueta, conChec
 }
 
 // ---------- Pantalla: fondo base, área segura, desplazamiento y ancho máximo en web.
-export function Pantalla({ children, barra, pie, scroll = true, contenidoStyle }) {
+export function Pantalla({ children, barra, pie, scroll = true, scrollRef, contenidoStyle }) {
   const Cuerpo = scroll ? ScrollView : View;
   const { bottom } = useSafeAreaInsets(); // el pie fijo no queda debajo de la barra de gestos de Android
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: color.fondoBase }} edges={['top', 'left', 'right']}>
       {barra}
-      <Cuerpo style={{ flex: 1 }} contentContainerStyle={scroll ? [s.contenido, contenidoStyle] : undefined} keyboardShouldPersistTaps="handled">
+      <Cuerpo ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={scroll ? [s.contenido, contenidoStyle] : undefined} keyboardShouldPersistTaps="handled">
         {scroll ? children : <View style={[s.contenido, { flex: 1 }, contenidoStyle]}>{children}</View>}
       </Cuerpo>
       {pie && <View style={[s.pie, { paddingBottom: espacio[16] + bottom }]}>{pie}</View>}

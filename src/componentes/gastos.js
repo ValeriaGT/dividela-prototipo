@@ -94,69 +94,69 @@ export function MontosPorConfirmar({ porMoneda = {} }) {
   );
 }
 
-export function TarjetaBalance({ neto, porConfirmar = {} }) {
-  const { t, i18n } = useTranslation();
-  const { fm } = useMonto();
-  const estado = neto > 0 ? 'teDeben' : neto < 0 ? 'debes' : 'alDia';
-  const cfg = {
-    teDeben: ['arrow-down', color.balanceTeDeben, color.balanceTeDebenFondo, color.balanceTeDeben],
-    debes: ['arrow-up', color.balanceDebes, color.balanceDebesFondo, color.balanceDebes],
-    alDia: ['checkmark', color.textoSecundario, color.bordeSutil, color.textoPrincipal],
-  }[estado];
+function MontoBalance({ neto, moneda, hayPendientes, style }) {
+  const { t } = useTranslation();
+  const { fm } = useMonto(moneda);
+  const [icono, tinta, fondo] = neto > 0 ? ['arrow-down', color.balanceTeDeben, color.balanceTeDebenFondo]
+    : neto < 0 ? ['arrow-up', color.balanceDebes, color.balanceDebesFondo]
+    : ['checkmark', color.textoPrincipal, color.bordeSutil];
   const etiqueta = t(neto > 0 ? 'balance.porCobrar' : neto < 0 ? 'balance.porPagar'
-    : Object.keys(porConfirmar).length ? 'balance.sinSaldoDisponible' : 'balance.alDiaPildora');
-  // El espaciado entre letras se ve mal en devanagari: solo en es/en.
-  const antetitulo = i18n.language === 'hi' ? {} : { letterSpacing: 1.2, textTransform: 'uppercase' };
+    : hayPendientes ? 'balance.sinSaldoDisponible' : 'balance.alDiaPildora');
+  const monto = fm(Math.abs(neto));
   return (
-    <View style={{ backgroundColor: color.fondoSutil, borderRadius: radio.l, paddingVertical: espacio[24], paddingHorizontal: espacio[16], gap: espacio[12], alignItems: 'center' }}>
-      <Texto variante="etiqueta" color={color.textoSecundario} style={antetitulo}>{t('balance.titulo')}</Texto>
-      <Texto variante="montoGrande" color={cfg[3]} style={{ textAlign: 'center' }} accessibilityLabel={`${etiqueta} ${fm(Math.abs(neto))}`}>
-        {fm(Math.abs(neto))}
+    <View style={[{ alignItems: 'center', minWidth: 0, gap: espacio[12] }, style]}>
+      {!!moneda && <Texto variante="etiqueta" color={color.textoSecundario}>{moneda}</Texto>}
+      <Texto variante="montoGrande" color={tinta} accessibilityLabel={`${etiqueta} ${monto}`}
+        style={[{ textAlign: 'center', maxWidth: '100%' }, moneda && { fontSize: medidaTexto(32), lineHeight: medidaTexto(38) }]}>
+        {monto}
       </Texto>
-      <View style={[s.insignia, { alignSelf: 'center', gap: espacio[8], paddingVertical: 6, paddingHorizontal: espacio[16], backgroundColor: cfg[2] }]}>
-        <Icono nombre={cfg[0]} tam={18} color={cfg[1]} />
-        <Texto variante="baseEnfasis" color={estado === 'alDia' ? color.textoPrincipal : cfg[1]}>{etiqueta}</Texto>
+      <View style={[s.insignia, { alignSelf: 'center', gap: espacio[8], paddingVertical: 6, paddingHorizontal: espacio[16], backgroundColor: fondo }]}>
+        <Icono nombre={icono} tam={18} color={neto ? tinta : color.textoSecundario} />
+        <Texto variante="baseEnfasis" color={tinta} style={{ flexShrink: 1 }}>{etiqueta}</Texto>
       </View>
-      <MontosPorConfirmar porMoneda={porConfirmar} />
     </View>
   );
 }
 
-// ---------- Balance por moneda (viajes, flujo G): «Debes ฿1.200» y «Te deben US$25» + total aproximado.
+export function TarjetaBalance({ neto = 0, montos = [], porConfirmar = {}, titulo, subtitulo, children }) {
+  const { t, i18n } = useTranslation();
+  const antetitulo = i18n.language === 'hi' ? {} : { letterSpacing: 1.2, textTransform: 'uppercase' };
+  return (
+    <View style={{ backgroundColor: color.fondoSutil, borderRadius: radio.l, paddingVertical: espacio[24], paddingHorizontal: espacio[16], gap: espacio[12], alignItems: 'center' }}>
+      <Texto variante="etiqueta" accessibilityRole="header" aria-level={2} color={color.textoSecundario}
+        style={[antetitulo, { textAlign: 'center' }]}>{titulo ?? t('balance.titulo')}</Texto>
+      {!!subtitulo && <Texto variante="pequeno" color={color.textoSecundario} style={{ textAlign: 'center' }}>{subtitulo}</Texto>}
+      {montos.length > 0 ? (
+        <View style={{ alignSelf: 'stretch', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: espacio[16] }}>
+          {montos.map(({ moneda, neto }) => (
+            <MontoBalance key={`${moneda}-${Math.sign(neto)}`} neto={neto} moneda={moneda}
+              style={{ flexBasis: medidaTexto(144), flexGrow: 1, flexShrink: 1, maxWidth: '100%' }} />
+          ))}
+        </View>
+      ) : <MontoBalance neto={neto} hayPendientes={Object.keys(porConfirmar).length > 0} />}
+      <MontosPorConfirmar porMoneda={porConfirmar} />
+      {children}
+    </View>
+  );
+}
+
+// ---------- Balance de los gastos que todavía se pueden unificar.
 export function TarjetaBalanceMonedas({ titulo, porMoneda, aprox, monedaPersona, texto, notaCambio, accion }) {
   const { t, i18n } = useTranslation();
-  const filas = Object.entries(porMoneda);
+  const montos = Object.entries(porMoneda).map(([moneda, neto]) => ({ moneda, neto }));
   return (
-    <View style={s.tarjeta}>
-      <Texto variante="etiqueta" color={color.textoSecundario}>{titulo}</Texto>
-      {filas.length === 0 && (
-        <View style={s.fila4}>
-          <Icono nombre="checkmark-circle" tam={20} color={color.balanceSaldado} />
-          <Texto>{t('viaje.alDia')}</Texto>
-        </View>
-      )}
-      {filas.map(([m, v]) => {
-        const debes = v < 0;
-        const col = debes ? color.balanceDebes : color.balanceTeDeben;
-        return (
-          <View key={m} style={{ flexDirection: 'row', alignItems: 'center', gap: espacio[8] }}>
-            <View style={[s.insignia, { backgroundColor: debes ? color.balanceDebesFondo : color.balanceTeDebenFondo }]}>
-              <Icono nombre={debes ? 'arrow-up' : 'arrow-down'} tam={16} color={col} />
-              <Texto variante="etiqueta" color={col}>{t(debes ? 'balance.debes' : 'balance.teDeben')}</Texto>
-            </View>
-            <Texto variante="montoMediano" color={col} style={{ flex: 1, textAlign: 'right' }}>{formatearMonto(Math.abs(v), i18n.language, m)}</Texto>
-          </View>
-        );
-      })}
-      {filas.length > 0 && aprox !== undefined && (
-        <Texto variante="pequeno" color={color.textoSecundario}>
-          {t(aprox < 0 ? 'viaje.aproxDebes' : 'viaje.aproxTeDeben', { monto: formatearMonto(Math.abs(aprox), i18n.language, monedaPersona) })}
-        </Texto>
-      )}
-      {filas.length > 0 && !!notaCambio && <Texto variante="leyenda" color={color.textoSecundario}>{notaCambio}</Texto>}
-      {!!texto && <Texto variante="pequeno" color={color.textoSecundario}>{texto}</Texto>}
-      {accion}
-    </View>
+    <TarjetaBalance titulo={titulo} montos={montos} subtitulo={!titulo ? t('viaje.porUnificar') : undefined}>
+      <View style={{ alignSelf: 'stretch', gap: espacio[8] }}>
+        {montos.length > 0 && !!aprox && (
+          <Texto variante="pequeno" color={color.textoSecundario} style={{ textAlign: 'center' }}>
+            {t(aprox < 0 ? 'viaje.aproxDebes' : 'viaje.aproxTeDeben', { monto: formatearMonto(Math.abs(aprox), i18n.language, monedaPersona) })}
+          </Texto>
+        )}
+        {montos.length > 0 && !!notaCambio && <Texto variante="leyenda" color={color.textoSecundario} style={{ textAlign: 'center' }}>{notaCambio}</Texto>}
+        {!!texto && <Texto variante="pequeno" color={color.textoSecundario} style={{ textAlign: 'center' }}>{texto}</Texto>}
+        {accion}
+      </View>
+    </TarjetaBalance>
   );
 }
 
